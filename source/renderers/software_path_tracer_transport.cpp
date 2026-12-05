@@ -2,6 +2,9 @@
 #include "samplers.h"
 #include "intersections.h"
 #include <algorithm>
+#include <primitives.h>
+#include <scene_manager.h>
+#include <color.h>
 
 using namespace gfx;
 
@@ -36,19 +39,27 @@ bool SoftwarePathTracer::IsAlphaSkipped(const SurfaceProperties& surface, uint32
 }
 
 
-ColorRgba SoftwarePathTracer::TracePath(const Ray& ray, const Scene* scene, uint32_t& hash_state, int max_bounces) const
+ColorRgba SoftwarePathTracer::TracePath(const Ray& ray, const Scene* scene, uint32_t& hash_state, int max_bounces, PathAOV* aov) const
 {
 	ColorRgba accumulated_color{ ColorRgba::Black() };
 	ColorRgba throughput{ ColorRgba::White() };
 	Ray current_ray{ ray };
 	MediumState medium{};
+	bool aov_done{ aov == nullptr };
 	int bounce{};
 	while (bounce < max_bounces)
 	{
 		RayHitRecord hit{};
 		if (!SceneClosestHitTest(scene, current_ray, hit, false, medium.inside))
 		{
-			accumulated_color += throughput * EnvironmentRadiance(scene, current_ray.direction);
+			const ColorRgba env_color{ EnvironmentRadiance(scene, current_ray.direction) };
+			if (!aov_done)
+			{
+				aov->albedo = throughput * env_color;
+				aov->albedo.Clamp();
+				aov_done = true;
+			}
+			accumulated_color += throughput * env_color;
 			break;
 		}
 
@@ -76,6 +87,18 @@ ColorRgba SoftwarePathTracer::TracePath(const Ray& ray, const Scene* scene, uint
 				std::pow(medium.attenuation_color.r, exp),
 				std::pow(medium.attenuation_color.g, exp),
 				std::pow(medium.attenuation_color.b, exp));
+		}
+
+		if (!aov_done)
+		{
+			const bool is_mirror_or_transmissive{ surface.transmission > 0.f ||
+				(surface.metallic > 0.9f && surface.roughness < 0.1f) };
+
+			ColorRgba aov_albedo{ throughput * (surface.transmission > 0.f ? ColorRgba::White() : surface.albedo) };
+			aov_albedo.Clamp();
+			aov->albedo = aov_albedo;
+			aov->normal = shading_input.world_normal;
+			aov_done = !is_mirror_or_transmissive;
 		}
 
 		// NEE: Direct illumination

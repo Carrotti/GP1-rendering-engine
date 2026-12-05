@@ -83,6 +83,7 @@ namespace gfx
 		BoundingBoxMode bounding_box_mode{ BoundingBoxMode::kOff };
 		uint32_t max_bounces{ 8 };
 		uint32_t samples_per_pixel{ 1 };
+		bool denoise_requested{ false };
 	};
 
 	//--- Key Bindings ---

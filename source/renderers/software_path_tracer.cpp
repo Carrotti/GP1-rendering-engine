@@ -15,6 +15,7 @@
 #include <vector2.h>
 #include <samplers.h>
 #include <chrono>
+#include <vector>
 
 using namespace gfx;
 
@@ -57,7 +58,9 @@ void SoftwarePathTracer::Render()
 	const SamplingStrategy current_sampling{ debug_params.sampling_strategy };
 	const ToneMapOperator current_tone_map{ debug_params.tone_map_operator };
 	const BoundingBoxMode current_bounding_box_mode{ debug_params.bounding_box_mode };
-	if (active_scene->scene_changed || accumulation_buffer_.size() != total_indices ||
+	if (active_scene->scene_changed || 
+		accumulation_buffer_.size() != total_indices ||
+		aov_buffer_.size() != total_indices ||
 		current_vis_mode != last_vis_mode_ ||
 		current_sampling != last_sampling_strategy_ ||
 		current_tone_map != last_tone_map ||
@@ -66,6 +69,7 @@ void SoftwarePathTracer::Render()
 	{
 		context_->debug_params.accumulated_samples = 0;
 		accumulation_buffer_.assign(total_indices, ColorRgba::Black());
+		aov_buffer_.assign(total_indices, PathAOV{});
 		last_vis_mode_ = current_vis_mode;
 		last_sampling_strategy_ = current_sampling;
 		last_tone_map = current_tone_map;
@@ -74,10 +78,25 @@ void SoftwarePathTracer::Render()
 		pass_done_ = 0;
 	}
 
-	if (pass_done_ == 0 &&
-		(debug_params.accumulated_samples >= debug_params.max_samples ||
-			(debug_params.sampling_paused && debug_params.accumulated_samples >= 1)))
+	if (pass_done_ == 0 && debug_params.denoise_requested)
+	{
+		context_->debug_params.denoise_requested = false;
+		if (debug_params.accumulated_samples > 0 &&
+			debug_params.visualization_mode == VisualizationMode::kNone)
+		{
+			PresentDenoised();
+			context_->debug_params.sampling_paused = true;
+		}
 		return;
+	}
+
+	const bool at_least_one_sample{ debug_params.accumulated_samples >= 1 };
+	if (pass_done_ == 0 && at_least_one_sample)
+	{
+		const bool at_max_samples{ debug_params.accumulated_samples >= debug_params.max_samples };
+		if (at_max_samples || debug_params.sampling_paused)
+			return;
+	}
 
 
 
@@ -132,7 +151,7 @@ void SoftwarePathTracer::Render()
 	}
 }
 
-ColorRgba SoftwarePathTracer::RenderSample(uint32_t pixel_idx, uint32_t px, uint32_t py, const FrameData& frame_data, uint32_t& hash_state)
+ColorRgba SoftwarePathTracer::RenderSample(uint32_t pixel_idx, uint32_t px, uint32_t py, const FrameData& frame_data, uint32_t& hash_state, PathAOV* aov)
 {
 	//calculate ray using NDC
 	const Vector2 jitter{ GenerateSubpixelJitter(pixel_idx, hash_state) };
@@ -145,7 +164,7 @@ ColorRgba SoftwarePathTracer::RenderSample(uint32_t pixel_idx, uint32_t px, uint
 	ColorRgba sample_color{};
 	if (context_->debug_params.visualization_mode == VisualizationMode::kNone
 		|| context_->debug_params.visualization_mode == VisualizationMode::kBounceCount)
-		sample_color = TracePath(view_ray, frame_data.scene, hash_state, context_->debug_params.max_bounces);
+		sample_color = TracePath(view_ray, frame_data.scene, hash_state, context_->debug_params.max_bounces, aov);
 	else
 		sample_color = RenderDebugViews(view_ray, frame_data, hash_state);
 
@@ -165,7 +184,9 @@ void SoftwarePathTracer::PerPixelRender(uint32_t pixel_idx, const FrameData& fra
 
 	for (uint32_t s{}; s < samples_per_pixel; ++s)
 	{
-		accumulation_buffer_[pixel_idx] += RenderSample(pixel_idx, px, py, frame_data, hash_state);
+		PathAOV aov{};
+		accumulation_buffer_[pixel_idx] += RenderSample(pixel_idx, px, py, frame_data, hash_state, &aov);
+		aov_buffer_[pixel_idx] += aov;
 	}
 
 	const float total_samples{ static_cast<float>((debug_params.accumulated_samples + samples_per_pixel)) };
@@ -186,4 +207,35 @@ void SoftwarePathTracer::PerPixelRender(uint32_t pixel_idx, const FrameData& fra
 		static_cast<uint8_t>(final_color.r * 255),
 		static_cast<uint8_t>(final_color.g * 255),
 		static_cast<uint8_t>(final_color.b * 255));
+}
+
+void SoftwarePathTracer::PresentDenoised()
+{
+	const SurfaceInfo& info{ context_->surface_info };
+	const uint32_t pixel_count{ info.width * info.height };
+	const float inv{ 1.f / static_cast<float>(context_->debug_params.accumulated_samples) };
+	std::vector<float> color_buffer(pixel_count * 3);
+	std::vector<float> albedo_buffer(pixel_count * 3);
+	std::vector<float> normal_buffer(pixel_count * 3);
+	std::vector<float> denoised;
+	for (uint32_t i = 0; i < pixel_count; ++i)
+	{
+		const ColorRgba color{ accumulation_buffer_[i] * inv };
+		const ColorRgba albedo{ aov_buffer_[i].albedo * inv };
+		const Vector3 normal{ aov_buffer_[i].normal * inv };
+		color_buffer[3 * i] = color.r; color_buffer[3 * i + 1] = color.g; color_buffer[3 * i + 2] = color.b;
+		albedo_buffer[3 * i] = albedo.r; albedo_buffer[3 * i + 1] = albedo.g; albedo_buffer[3 * i + 2] = albedo.b;
+		normal_buffer[3 * i] = normal.x; normal_buffer[3 * i + 1] = normal.y; normal_buffer[3 * i + 2] = normal.z;
+	}
+	const bool did_denoise{ denoiser_.Denoise(color_buffer, albedo_buffer, normal_buffer, denoised, info.width, info.height) };
+	if (!did_denoise) std::cout << "Denoiser not available or failed to denoise." << std::endl;
+	const std::vector<float>& src{ did_denoise ? denoised : color_buffer };
+	for (uint32_t i = 0; i < pixel_count; ++i)
+	{
+		ColorRgba c{ src[3 * i], src[3 * i + 1], src[3 * i + 2] };
+		c = c.Tonemap(context_->debug_params.tone_map_operator).ToSrgb();
+		c.Clamp();
+		info.pixel_buffer[i] = SDL_MapRGB(info.pixel_format_details, nullptr,
+			static_cast<uint8_t>(c.r * 255), static_cast<uint8_t>(c.g * 255), static_cast<uint8_t>(c.b * 255));
+	}
 }

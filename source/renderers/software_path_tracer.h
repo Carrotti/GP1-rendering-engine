@@ -10,10 +10,10 @@
 
 //--- Framework Includes ---
 #include <renderer.h>
+#include "denoiser.h"
 
 namespace gfx
 {
-
 	struct MediumState
 	{
 		bool inside{ false };
@@ -21,11 +21,22 @@ namespace gfx
 		float attenuation_distance{ std::numeric_limits<float>::max() };
 	};
 
-
 	struct BounceSample
 	{
 		Vector3 direction{};
 		ColorRgba weight{ ColorRgba::Black() };
+	};
+
+	struct PathAOV
+	{
+		ColorRgba albedo{};
+		Vector3 normal{};
+		PathAOV operator+=(const PathAOV& other)
+		{
+			albedo += other.albedo;
+			normal += other.normal;
+			return *this;
+		}
 	};
 
 	//--- Software Path Tracer ---
@@ -42,12 +53,18 @@ namespace gfx
 			const Scene* scene{};
 			const Matrix& camera_view{};
 		};
-		ColorRgba RenderSample(uint32_t pixel_idx, uint32_t px, uint32_t py, const FrameData& frame_data, uint32_t& hash_state);
+		ColorRgba RenderSample(uint32_t pixel_idx, uint32_t px, uint32_t py, const FrameData& frame_data, uint32_t& hash_state, PathAOV* aov = nullptr);
 		void PerPixelRender(uint32_t pixel_idx, const FrameData& frame_data);
 		uint32_t next_pixel_index_{ 0 };
 		uint32_t pass_done_{ 0 };
 		uint32_t block_pixels_{ 0 };
 		std::vector<ColorRgba> accumulation_buffer_{};
+
+		//--- Denoiser ---
+		Denoiser denoiser_{};
+
+		std::vector<PathAOV> aov_buffer_{};
+		void PresentDenoised();
 
 		//--- Shading ---
 		static float CalcCosine(const Vector3& normal, const Vector3& light_dir);
@@ -65,7 +82,7 @@ namespace gfx
 
 		//--- Path Tracing ---
 		ColorRgba TracePath(const Ray& ray, const Scene* scene,
-			uint32_t& hash_state, int max_bounces = 8) const;
+			uint32_t& hash_state, int max_bounces = 8, PathAOV* aov = nullptr) const;
 
 		Vector2 GenerateSubpixelJitter(uint32_t pixel_index, uint32_t& hash_state) const;
 

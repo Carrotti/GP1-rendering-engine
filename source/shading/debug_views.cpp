@@ -158,7 +158,11 @@ namespace gfx
 			context.debug_params.max_bounces = std::min(context.debug_params.max_bounces + 1u, 32u);
 			context.logger->LogInfo("Max Bounces: {}", context.debug_params.max_bounces);
 		} });
-
+		bindings.push_back({ SDL_SCANCODE_D, "D: Denoise Current Frame", [&context]()
+		{
+			context.debug_params.denoise_requested = true;
+			context.logger->LogInfo("Denoising requested for current frame.");
+		} });
 
 		return bindings;
 	}

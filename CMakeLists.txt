@@ -79,6 +79,8 @@ find_package(SDL3 CONFIG REQUIRED)
 find_package(glad CONFIG REQUIRED)
 find_package(OpenGL REQUIRED)
 find_package(OpenMP REQUIRED COMPONENTS CXX)
+list(APPEND CMAKE_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/external/oidn")
+find_package(OpenImageDenoise 2 CONFIG REQUIRED)
 
 # --- Set files ---
 set(PROJECT_SOURCE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/source")
@@ -119,6 +121,7 @@ target_include_directories(${PROJECT_NAME}
 	PRIVATE
 		"${PROJECT_SOURCE_DIRECTORY}"
 		"${PROJECT_SOURCE_DIRECTORY}/core"
+		"${PROJECT_SOURCE_DIRECTORY}/denoiser"
 		"${PROJECT_SOURCE_DIRECTORY}/shading"
 		"${PROJECT_SOURCE_DIRECTORY}/scene"
 		"${PROJECT_SOURCE_DIRECTORY}/renderers")
@@ -142,6 +145,17 @@ target_link_libraries(${PROJECT_NAME}
 		OpenGL::GL
 		OpenMP::OpenMP_CXX)
 
+if(OpenImageDenoise_FOUND)
+	target_link_libraries(${PROJECT_NAME} PRIVATE OpenImageDenoise)
+	target_compile_definitions(${PROJECT_NAME} PRIVATE GFX_HAS_OIDN)
+	if(WIN32)
+		file(GLOB OIDN_DLLS "${OpenImageDenoise_DIR}/../../../bin/*.dll")
+		add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -E copy_if_different
+				${OIDN_DLLS}
+				$<TARGET_FILE_DIR:${PROJECT_NAME}>)
+	endif()
+endif()
 # --- Copy resources folder (re-copies when any resource file changes) ---
 file(GLOB_RECURSE RESOURCE_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/*")
 set(RESOURCE_STAMP "${CMAKE_BINARY_DIR}/resources.stamp")
