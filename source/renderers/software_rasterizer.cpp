@@ -58,6 +58,7 @@ void SoftwareRasterizer::Render()
 			Vertex v0{ mesh.vertices.at(mesh.indices.at(vertex_idx)) };
 			Vertex v1{ mesh.vertices.at(mesh.indices.at(vertex_idx + 1)) };
 			Vertex v2{ mesh.vertices.at(mesh.indices.at(vertex_idx + 2)) };
+			if (NotInFrustum(v0.position) || NotInFrustum(v1.position) || NotInFrustum(v2.position)) continue;
 			NdcToScreen(v0.position, surface_info.width, surface_info.height);
 			NdcToScreen(v1.position, surface_info.width, surface_info.height);
 			NdcToScreen(v2.position, surface_info.width, surface_info.height);
@@ -138,5 +139,13 @@ void gfx::SoftwareRasterizer::TransformMesh(TriangleMesh* mesh, const Matrix& wo
 		v.position.y /= v.position.w;
 		v.position.z /= v.position.w;
 	}
+}
+
+bool gfx::SoftwareRasterizer::NotInFrustum(const Vector4& ndc_position)
+{
+	return
+		ndc_position.x < -1 || ndc_position.x > 1 ||
+		ndc_position.y < -1 || ndc_position.y > 1 ||
+		ndc_position.z < 0 || ndc_position.z > 1;
 }
 

@@ -33,7 +33,7 @@ namespace gfx
 		void RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, uint32_t object_id, const Scene* scene, CullMode cull_mode);
 		static bool PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, const Vector2& pixel, CullMode cull_mode, RasterHitRecord& hit_record);
 		void TransformMesh(TriangleMesh* mesh, const Matrix& world_matrix, const Matrix& view_matrix, const Matrix& projection_matrix);
-
+		static bool NotInFrustum(const Vector4& ndc_position);
 	};
 }
 #endif //SOFTWARE_RASTERIZER_HEADER
