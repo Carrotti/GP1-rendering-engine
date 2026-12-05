@@ -5,6 +5,12 @@
 //==============================================================
 #include <software_rasterizer.h>
 #include <scenes.h>
+#include <cstdlib>
+#include <limits>
+#include <primitives.h>
+#include <vector2.h>
+#include <scene_manager.h>
+#include <vector4.h>
 using namespace gfx;
 
 // =============================================================================
@@ -23,27 +29,91 @@ void SoftwareRasterizer::Render()
 {
 	assert(context_ && "Context not available!");
 
-	// DEMO CODE - TODO: remove!
 	const SurfaceInfo& surface_info = context_->surface_info;
-	for (uint32_t py = 0; py < surface_info.height; ++py)
+	ColorRgba background(.19f, .21f, .26f);
+	std::fill_n(surface_info.pixel_buffer, surface_info.width * surface_info.height,
+		SDL_MapRGB(surface_info.pixel_format_details, nullptr,
+			uint8_t(background.r * 255),
+			uint8_t(background.g * 255),
+			uint8_t(background.b * 255)));
+	const Scene* active_scene{ context_->scene_manager->GetActiveScene() };
+	if (!active_scene) return;
+
+	for (const auto& object : active_scene->objects)
 	{
-		for (uint32_t px = 0; px < surface_info.width; ++px)
+		TriangleMesh mesh{ *active_scene->primitives_factory.GetAs<TriangleMesh>(object.primitive_index) };
+		uint32_t indices_count{ static_cast<uint32_t>(mesh.indices.size()) };
+		for (uint32_t vertex_idx{}; vertex_idx < indices_count; vertex_idx += 3)
 		{
-			// Calculate a gradient value based on pixel screen coordinates.
-			float gradient = px / static_cast<float>(surface_info.width);
-			gradient += py / static_cast<float>(surface_info.height);
-			gradient /= 2.0f;
+			Vertex v0{ mesh.vertices.at(mesh.indices.at(vertex_idx)) };
+			Vertex v1{ mesh.vertices.at(mesh.indices.at(vertex_idx + 1)) };
+			Vertex v2{ mesh.vertices.at(mesh.indices.at(vertex_idx + 2)) };
+			NdcToScreen(v0.position, surface_info.width, surface_info.height);
+			NdcToScreen(v1.position, surface_info.width, surface_info.height);
+			NdcToScreen(v2.position, surface_info.width, surface_info.height);
 
-			// Convert gradient value to color.
-			ColorRgba final_color = { gradient, gradient, gradient };
-			final_color.MaxToOne();
-
-			// Write to surface
-			surface_info.pixel_buffer[px + (py * surface_info.width)] = SDL_MapRGB(
-				surface_info.pixel_format_details, nullptr,
-				static_cast<uint8_t>(final_color.r * 255),
-				static_cast<uint8_t>(final_color.g * 255),
-				static_cast<uint8_t>(final_color.b * 255));
+			RasterizeTriangle(v0, v1, v2, object.primitive_index, active_scene, mesh.cull_mode);
 		}
 	}
+
 }
+
+void gfx::SoftwareRasterizer::NdcToScreen(Vector4& position, uint32_t width, uint32_t height)
+{
+	position.x = (position.x + 1.f) / 2.f * width; // [-1,1] -> [0,width]
+	position.y = (1.f - (position.y + 1.f) / 2.f) * height; // [-1,1] -> [0,height] mirrored
+}
+
+void gfx::SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2,
+	[[maybe_unused]] uint32_t object_id, [[maybe_unused]] const Scene* scene, CullMode cull_mode)
+{
+
+	const uint32_t width{ context_->surface_info.width };
+	const uint32_t height{ context_->surface_info.height };
+	for (uint32_t px{}; px < width; ++px)
+	{
+		for (uint32_t py{}; py < height; ++py)
+		{
+			RasterHitRecord hit{};
+			const Vector2 pixel{ px + 0.5f, py + 0.5f };
+			if (PointInTriangle(v0, v1, v2, pixel, cull_mode, hit))
+			{
+				context_->surface_info.pixel_buffer[px + py * width] = SDL_MapRGB(
+					context_->surface_info.pixel_format_details, nullptr,
+					uint8_t(255),
+					uint8_t(255),
+					uint8_t(255));
+			}
+
+		}
+	}
+
+}
+
+bool gfx::SoftwareRasterizer::PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, const Vector2& pixel, CullMode cull_mode, [[maybe_unused]] RasterHitRecord& hit_record)
+{
+	Vector4 p0{ v0.position }, p1{ v1.position }, p2{ v2.position };
+	const Vector2 e0{ p1 - p0 };
+	const Vector2 e1{ p2 - p1 };
+	const Vector2 e2{ p0 - p2 };
+
+	const float area{ Vector2::Cross(e0, -e2) };
+	if (cull_mode == CullMode::kBackFaceCulling && area <= 0.f) return false;
+	else if (cull_mode == CullMode::kFrontFaceCulling && area >= 0.f) return false;
+	else if (area == 0.f) return false;
+
+
+	const float a0{ Vector2::Cross(e0, pixel - p0) };
+	const float a1{ Vector2::Cross(e1, pixel - p1) };
+	const float a2{ Vector2::Cross(e2, pixel - p2) };
+	if (a0 > 0.f && a1 > 0.f && a2 > 0.f && area > 0.f)
+	{
+		return true;
+	}
+	else if (a0 < 0.f && a1 < 0.f && a2 < 0.f && area < 0.f)
+	{
+		return true;
+	}
+	return false;
+}
+

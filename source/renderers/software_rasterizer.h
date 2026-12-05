@@ -28,6 +28,10 @@ namespace gfx
 
 		//--- Public Functions ---
 		void Render() override;
+
+		static void NdcToScreen(Vector4& position, uint32_t width, uint32_t height);
+		void RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, uint32_t object_id, const Scene* scene, CullMode cull_mode);
+		static bool PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, const Vector2& pixel, CullMode cull_mode, RasterHitRecord& hit_record);
 	};
 }
 #endif //SOFTWARE_RASTERIZER_HEADER
