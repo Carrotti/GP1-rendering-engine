@@ -36,12 +36,22 @@ void SoftwareRasterizer::Render()
 			uint8_t(background.r * 255),
 			uint8_t(background.g * 255),
 			uint8_t(background.b * 255)));
-	const Scene* active_scene{ context_->scene_manager->GetActiveScene() };
+	Scene* active_scene{ context_->scene_manager->GetActiveScene() };
 	if (!active_scene) return;
+	const float aspect_ratio{ static_cast<float>(surface_info.width) / static_cast<float>(surface_info.height) };
+	const float FOV{ std::tan(active_scene->camera.GetFovAngle() * std::numbers::pi_v<float> / 360.f) };
+	Matrix camera_view{ active_scene->camera.GetView() };
+	Matrix camera_proj{ active_scene->camera.GetProjection(FOV, aspect_ratio) };
 
 	for (const auto& object : active_scene->objects)
 	{
+		const Matrix world_matrix{ object.instance_transformation.has_value() ?
+			object.instance_transformation.value() :
+			Matrix{} };
+
 		TriangleMesh mesh{ *active_scene->primitives_factory.GetAs<TriangleMesh>(object.primitive_index) };
+		TransformMesh(&mesh, world_matrix, camera_view, camera_proj);
+
 		uint32_t indices_count{ static_cast<uint32_t>(mesh.indices.size()) };
 		for (uint32_t vertex_idx{}; vertex_idx < indices_count; vertex_idx += 3)
 		{
@@ -115,5 +125,18 @@ bool gfx::SoftwareRasterizer::PointInTriangle(const Vertex& v0, const Vertex& v1
 		return true;
 	}
 	return false;
+}
+
+void gfx::SoftwareRasterizer::TransformMesh(TriangleMesh* mesh, const Matrix& world_matrix, const Matrix& view_matrix, const Matrix& projection_matrix)
+{
+	Matrix wvp_matrix{ world_matrix * view_matrix * projection_matrix };
+	for (Vertex& v : mesh->vertices)
+	{
+		v.position = wvp_matrix.TransformPoint(v.position);
+
+		v.position.x /= v.position.w;
+		v.position.y /= v.position.w;
+		v.position.z /= v.position.w;
+	}
 }
 

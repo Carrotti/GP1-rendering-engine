@@ -268,6 +268,7 @@ int main(int, char**)
 	context.scene_manager->CreateScene<MakarovScene>();
 #elif defined(SOFTWARE_RASTERIZER)
 	context.scene_manager->CreateScene<NdcTriangleScene>();
+	context.scene_manager->CreateScene<WorldTriangleScene>();
 #elif defined(HARDWARE_RASTERIZER)
 #endif
 

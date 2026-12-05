@@ -32,6 +32,8 @@ namespace gfx
 		static void NdcToScreen(Vector4& position, uint32_t width, uint32_t height);
 		void RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, uint32_t object_id, const Scene* scene, CullMode cull_mode);
 		static bool PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, const Vector2& pixel, CullMode cull_mode, RasterHitRecord& hit_record);
+		void TransformMesh(TriangleMesh* mesh, const Matrix& world_matrix, const Matrix& view_matrix, const Matrix& projection_matrix);
+
 	};
 }
 #endif //SOFTWARE_RASTERIZER_HEADER

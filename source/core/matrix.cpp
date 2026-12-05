@@ -352,16 +352,19 @@ Matrix Matrix::CreateLookAtLH(const Vector3& origin, const Vector3& forward, con
 		{ right.x, up.x, forward.x, 0 },
 		{ right.y, up.y, forward.y, 0 },
 		{ right.z, up.z, forward.z, 0 },
-		{ -Vector3::Dot(right, origin), -Vector3::Dot(up, origin), -Vector3::Dot(forward, origin), 1} 
+		{ -Vector3::Dot(right, origin), -Vector3::Dot(up, origin), -Vector3::Dot(forward, origin), 1}
 	};
 }
 
 Matrix Matrix::CreatePerspectiveFovLH(const float fov_y, const float aspect, const float zn, const float zf)
 {
-	//TODO
-	assert(false && "Not Implemented");
-	(void)fov_y; (void)aspect; (void)zn; (void)zf;
-	return {};
+	return
+	{
+		{1 / aspect / fov_y, 0, 0, 0},
+		{ 0, 1 / fov_y, 0, 0 },
+		{ 0, 0, zn / (zn - zf), 1 },
+		{ 0, 0, -(zf * zn) / (zn - zf), 0 }
+	};
 }
 
 
@@ -479,12 +482,12 @@ Matrix Matrix::CreateRotationAxis(const Vector3& axis, const float angle, const 
 	const float x{ normalized_axis.x };
 	const float y{ normalized_axis.y };
 	const float z{ normalized_axis.z };
-	
+
 	return Matrix{
 		{cos_angle + x * x * one_minus_cos, x * y * one_minus_cos - z * sin_angle, x * z * one_minus_cos + y * sin_angle, 0},
 		{y * x * one_minus_cos + z * sin_angle, cos_angle + y * y * one_minus_cos, y * z * one_minus_cos - x * sin_angle, 0},
 		{z * x * one_minus_cos - y * sin_angle, z * y * one_minus_cos + x * sin_angle, cos_angle + z * z * one_minus_cos, 0},
-		{0, 0, 0, 1}};
+		{0, 0, 0, 1} };
 }
 
 Matrix Matrix::CreateScale(float sx, float sy, float sz)
