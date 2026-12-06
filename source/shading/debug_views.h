@@ -80,6 +80,7 @@ namespace gfx
 		bool show_denoised{ false };
 		bool update_active_scene{ true };
 		bool print_timer{ false };
+		bool show_bounding_boxes{ false };
 		BoundingBoxMode bounding_box_mode{ BoundingBoxMode::kOff };
 		uint32_t max_bounces{ 8 };
 		uint32_t samples_per_pixel{ 1 };

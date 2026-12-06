@@ -37,14 +37,18 @@ void SoftwareRasterizer::Render()
 			uint8_t(background.r * 255),
 			uint8_t(background.g * 255),
 			uint8_t(background.b * 255)));
-	depth_buffer_.clear();
-	depth_buffer_.assign(total_pixels, kClearDepth);
+
 	Scene* active_scene{ context_->scene_manager->GetActiveScene() };
 	if (!active_scene) return;
+
+	depth_buffer_.clear();
+	depth_buffer_.assign(total_pixels, kClearDepth);
+
 	const float aspect_ratio{ static_cast<float>(surface_info.width) / static_cast<float>(surface_info.height) };
 	const float FOV{ std::tan(active_scene->camera.GetFovAngle() * std::numbers::pi_v<float> / 360.f) };
-	Matrix camera_view{ active_scene->camera.GetView() };
-	Matrix camera_proj{ active_scene->camera.GetProjection(FOV, aspect_ratio) };
+
+	Matrix view_matrix{ active_scene->camera.GetView() };
+	Matrix proj_matrix{ active_scene->camera.GetProjection(FOV, aspect_ratio) };
 
 	for (const auto& object : active_scene->objects)
 	{
@@ -52,8 +56,9 @@ void SoftwareRasterizer::Render()
 			object.instance_transformation.value() :
 			Matrix{} };
 
+		//make copy of mesh and transform that
 		TriangleMesh mesh{ *active_scene->primitives_factory.GetAs<TriangleMesh>(object.primitive_index) };
-		TransformMesh(&mesh, world_matrix, camera_view, camera_proj);
+		TransformMesh(&mesh, world_matrix, view_matrix, proj_matrix);
 
 		uint32_t indices_count{ static_cast<uint32_t>(mesh.indices.size()) };
 		for (uint32_t vertex_idx{}; vertex_idx < indices_count; vertex_idx += 3)
@@ -65,35 +70,21 @@ void SoftwareRasterizer::Render()
 			NdcToScreen(v0.position, surface_info.width, surface_info.height);
 			NdcToScreen(v1.position, surface_info.width, surface_info.height);
 			NdcToScreen(v2.position, surface_info.width, surface_info.height);
+			//vertices now in screen/raster space
 
 			RasterizeTriangle(v0, v1, v2, object.primitive_index, active_scene, mesh.cull_mode);
 		}
 	}
 	if (context_->debug_params.visualization_mode == VisualizationMode::kDepth)
 	{
-
-		float min_depth = std::numeric_limits<float>::max();
-		float max_depth = std::numeric_limits<float>::lowest();
-		for (const float depth : depth_buffer_)
-		{
-			// Skip cleared pixels, they would stretch the range to the far plane.
-			if (std::abs(depth - kClearDepth) < std::numeric_limits<float>::epsilon())
-				continue;
-			min_depth = std::min(min_depth, depth);
-			max_depth = std::max(max_depth, depth);
-		}
-		const float depth_range = max_depth - min_depth;
 		for (uint32_t pixel_index{}; pixel_index < total_pixels; ++pixel_index)
 		{
 			const float depth = depth_buffer_[pixel_index];
-			const float d = depth_range > 0.f
-				? std::clamp((depth - min_depth) / depth_range, 0.f, 1.f)
-				: std::clamp(depth, 0.f, 1.f);
 			surface_info.pixel_buffer[pixel_index] = SDL_MapRGB(
 				surface_info.pixel_format_details, nullptr,
-				static_cast<uint8_t>(d * 255),
-				static_cast<uint8_t>(d * 255),
-				static_cast<uint8_t>(d * 255));
+				static_cast<uint8_t>(depth * 255),
+				static_cast<uint8_t>(depth * 255),
+				static_cast<uint8_t>(depth * 255));
 		}
 	}
 }
@@ -104,30 +95,52 @@ void gfx::SoftwareRasterizer::NdcToScreen(Vector4& position, uint32_t width, uin
 	position.y = (1.f - (position.y + 1.f) / 2.f) * height; // [-1,1] -> [0,height] mirrored
 }
 
-void gfx::SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2,
+void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2,
 	[[maybe_unused]] uint32_t object_id, [[maybe_unused]] const Scene* scene, CullMode cull_mode)
 {
 
 	const uint32_t width{ context_->surface_info.width };
 	const uint32_t height{ context_->surface_info.height };
-	for (uint32_t px{}; px < width; ++px)
+
+	const uint32_t min_x{ static_cast<uint32_t>(std::clamp(std::min({v0.position.x, v1.position.x, v2.position.x}), 0.f, width - 1.f)) };
+	const uint32_t max_x{ static_cast<uint32_t>(std::clamp(std::max({v0.position.x, v1.position.x, v2.position.x}), 0.f, width - 1.f)) };
+	const uint32_t min_y{ static_cast<uint32_t>(std::clamp(std::min({v0.position.y, v1.position.y, v2.position.y}), 0.f, height - 1.f)) };
+	const uint32_t max_y{ static_cast<uint32_t>(std::clamp(std::max({v0.position.y, v1.position.y, v2.position.y}), 0.f, height - 1.f)) };
+
+	for (uint32_t px{ min_x }; px < max_x; ++px)
 	{
-		for (uint32_t py{}; py < height; ++py)
+		for (uint32_t py{ min_y }; py < max_y ; ++py)
 		{
+
+			if (context_->debug_params.show_bounding_boxes)
+			{
+				ColorRgba color( static_cast<float>(object_id & 1), static_cast<float>((object_id >> 1) & 1), static_cast<float>((object_id >> 2) & 1));
+				context_->surface_info.pixel_buffer[px + py * width] = SDL_MapRGB(
+					context_->surface_info.pixel_format_details, nullptr,
+					uint8_t(color.r * 255),
+					uint8_t(color.g * 255),
+					uint8_t(color.b * 255));
+				continue;
+			}
 			RasterHitRecord hit{};
+			//positions and pixel are in raster space
 			const Vector2 pixel{ px + 0.5f, py + 0.5f };
 			if (PointInTriangle(v0, v1, v2, pixel, cull_mode, hit))
 			{
 				ColorRgba color{ ColorRgba::White() };
 				if (hit.barycentric_coordinates.has_value())
 				{
-					const float z{ InterpolateAttribute(std::array{ v0.position.z, v1.position.z, v2.position.z }, hit.barycentric_coordinates.value()) };
+					const float z{ InterpolateAttribute(
+						std::array{ v0.position.z, v1.position.z, v2.position.z },
+						hit.barycentric_coordinates.value()) };
 					if (z < depth_buffer_[px + py * width])
 						continue;
 					else
 						depth_buffer_[px + py * width] = z;
 					if (v0.color.has_value())
-						color = InterpolateAttribute(std::array{ v0.color.value(), v1.color.value(),v2.color.value() }, hit.barycentric_coordinates.value());
+						color = InterpolateAttribute(
+							std::array{ v0.color.value(), v1.color.value(), v2.color.value() },
+							hit.barycentric_coordinates.value());
 				}
 				context_->surface_info.pixel_buffer[px + py * width] = SDL_MapRGB(
 					context_->surface_info.pixel_format_details, nullptr,
@@ -138,10 +151,9 @@ void gfx::SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& 
 
 		}
 	}
-
 }
 
-bool gfx::SoftwareRasterizer::PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, const Vector2& pixel, CullMode cull_mode, RasterHitRecord& hit_record)
+bool SoftwareRasterizer::PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, const Vector2& pixel, CullMode cull_mode, RasterHitRecord& hit_record)
 {
 	Vector4 p0{ v0.position }, p1{ v1.position }, p2{ v2.position };
 	const Vector2 e0{ p1 - p0 };
@@ -168,20 +180,23 @@ bool gfx::SoftwareRasterizer::PointInTriangle(const Vertex& v0, const Vertex& v1
 	return false;
 }
 
-void gfx::SoftwareRasterizer::TransformMesh(TriangleMesh* mesh, const Matrix& world_matrix, const Matrix& view_matrix, const Matrix& projection_matrix)
+void SoftwareRasterizer::TransformMesh(TriangleMesh* mesh, const Matrix& world_matrix, const Matrix& view_matrix, const Matrix& projection_matrix)
 {
 	Matrix wvp_matrix{ world_matrix * view_matrix * projection_matrix };
 	for (Vertex& v : mesh->vertices)
 	{
+		//apply wvp to go into clip space
 		v.position = wvp_matrix.TransformPoint(v.position);
-
+		
+		//perspective divide
 		v.position.x /= v.position.w;
 		v.position.y /= v.position.w;
 		v.position.z /= v.position.w;
+		//vertices now in ndc
 	}
 }
 
-bool gfx::SoftwareRasterizer::NotInFrustum(const Vector4& ndc_position)
+bool SoftwareRasterizer::NotInFrustum(const Vector4& ndc_position)
 {
 	return
 		ndc_position.x < -1 || ndc_position.x > 1 ||

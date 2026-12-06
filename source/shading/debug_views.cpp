@@ -163,6 +163,11 @@ namespace gfx
 			context.debug_params.denoise_requested = true;
 			context.logger->LogInfo("Denoising requested for current frame.");
 		} });
+		bindings.push_back({ SDL_SCANCODE_N, "N: Show Bounding Boxes (rasterizer)",[&context]()
+		{
+			context.debug_params.show_bounding_boxes = !context.debug_params.show_bounding_boxes;
+			context.logger->LogInfo("Show Bounding Boxes (rasterizer): {}", context.debug_params.show_bounding_boxes);
+		} });
 
 		return bindings;
 	}
