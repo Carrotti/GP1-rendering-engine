@@ -37,20 +37,20 @@ namespace gfx
 
 		template<typename T>
 		static T InterpolateAttribute(const std::array<T, 3>& attributes,
-			const Vector2& barycentric_coordinates);
+			const Vector2& barycentric_coordinates, const std::optional<std::array<float, 3>>& depths);
+
+		void InterpolateAllAttributes(const Vertex& v0, const Vertex& v1, const Vertex& v2,
+			const RasterHitRecord& hit_record,
+			const std::optional<std::array<float, 3>>& vertex_depths,
+			float inv_interpolated_depth_w, ShadingInput& shading_input);
+
+		ColorRgba ShadeFragment(ShadingInput shading_input, uint32_t object_id, const Scene* scene);
 
 		std::vector<float> depth_buffer_{};
 		static constexpr float kClearDepth{ 0 };
 	};
 
 
-	template<typename T>
-	inline T SoftwareRasterizer::InterpolateAttribute(const std::array<T, 3>& attributes, const Vector2& barycentric_coordinates)
-	{
-		const float w1{ barycentric_coordinates.x };
-		const float w2{ barycentric_coordinates.y };
-		const float w0{ 1 - w1 - w2 };
-		return attributes[0] * w0 + attributes[1] * w1 + attributes[2] * w2;
-	}
+	
 }
 #endif //SOFTWARE_RASTERIZER_HEADER
