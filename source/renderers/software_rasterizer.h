@@ -34,6 +34,20 @@ namespace gfx
 		static bool PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, const Vector2& pixel, CullMode cull_mode, RasterHitRecord& hit_record);
 		void TransformMesh(TriangleMesh* mesh, const Matrix& world_matrix, const Matrix& view_matrix, const Matrix& projection_matrix);
 		static bool NotInFrustum(const Vector4& ndc_position);
+
+		template<typename T>
+		static T InterpolateAttribute(const std::array<T, 3>& attributes,
+			const Vector2& barycentric_coordinates);
 	};
+
+
+	template<typename T>
+	inline T SoftwareRasterizer::InterpolateAttribute(const std::array<T, 3>& attributes, const Vector2& barycentric_coordinates)
+	{
+		const float w1{ barycentric_coordinates.x };
+		const float w2{ barycentric_coordinates.y };
+		const float w0{ 1 - w1 - w2 };
+		return attributes[0] * w0 + attributes[1] * w1 + attributes[2] * w2;
+	}
 }
 #endif //SOFTWARE_RASTERIZER_HEADER

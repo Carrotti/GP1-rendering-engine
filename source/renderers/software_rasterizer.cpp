@@ -89,11 +89,16 @@ void gfx::SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& 
 			const Vector2 pixel{ px + 0.5f, py + 0.5f };
 			if (PointInTriangle(v0, v1, v2, pixel, cull_mode, hit))
 			{
+				ColorRgba color{ ColorRgba::White() };
+				if (hit.barycentric_coordinates.has_value() && v0.color.has_value())
+				{
+					color = InterpolateAttribute(std::array{ v0.color.value(), v1.color.value(),v2.color.value() }, hit.barycentric_coordinates.value());
+				}
 				context_->surface_info.pixel_buffer[px + py * width] = SDL_MapRGB(
 					context_->surface_info.pixel_format_details, nullptr,
-					uint8_t(255),
-					uint8_t(255),
-					uint8_t(255));
+					uint8_t(color.r * 255),
+					uint8_t(color.g * 255),
+					uint8_t(color.b * 255));
 			}
 
 		}
@@ -101,7 +106,7 @@ void gfx::SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& 
 
 }
 
-bool gfx::SoftwareRasterizer::PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, const Vector2& pixel, CullMode cull_mode, [[maybe_unused]] RasterHitRecord& hit_record)
+bool gfx::SoftwareRasterizer::PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, const Vector2& pixel, CullMode cull_mode, RasterHitRecord& hit_record)
 {
 	Vector4 p0{ v0.position }, p1{ v1.position }, p2{ v2.position };
 	const Vector2 e0{ p1 - p0 };
@@ -117,12 +122,12 @@ bool gfx::SoftwareRasterizer::PointInTriangle(const Vertex& v0, const Vertex& v1
 	const float a0{ Vector2::Cross(e0, pixel - p0) };
 	const float a1{ Vector2::Cross(e1, pixel - p1) };
 	const float a2{ Vector2::Cross(e2, pixel - p2) };
-	if (a0 > 0.f && a1 > 0.f && a2 > 0.f && area > 0.f)
+	if ((a0 > 0.f && a1 > 0.f && a2 > 0.f && area > 0.f) ||
+		(a0 < 0.f && a1 < 0.f && a2 < 0.f && area < 0.f))
 	{
-		return true;
-	}
-	else if (a0 < 0.f && a1 < 0.f && a2 < 0.f && area < 0.f)
-	{
+		const float w1{ a2 / area };
+		const float w2{ a0 / area };
+		hit_record.barycentric_coordinates = Vector2(w1, w2);
 		return true;
 	}
 	return false;
