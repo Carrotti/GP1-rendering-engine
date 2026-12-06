@@ -30,12 +30,15 @@ void SoftwareRasterizer::Render()
 	assert(context_ && "Context not available!");
 
 	const SurfaceInfo& surface_info = context_->surface_info;
+	const uint32_t total_pixels{ surface_info.width * surface_info.height };
 	ColorRgba background(.19f, .21f, .26f);
-	std::fill_n(surface_info.pixel_buffer, surface_info.width * surface_info.height,
+	std::fill_n(surface_info.pixel_buffer, total_pixels,
 		SDL_MapRGB(surface_info.pixel_format_details, nullptr,
 			uint8_t(background.r * 255),
 			uint8_t(background.g * 255),
 			uint8_t(background.b * 255)));
+	depth_buffer_.clear();
+	depth_buffer_.assign(total_pixels, kClearDepth);
 	Scene* active_scene{ context_->scene_manager->GetActiveScene() };
 	if (!active_scene) return;
 	const float aspect_ratio{ static_cast<float>(surface_info.width) / static_cast<float>(surface_info.height) };
@@ -66,7 +69,33 @@ void SoftwareRasterizer::Render()
 			RasterizeTriangle(v0, v1, v2, object.primitive_index, active_scene, mesh.cull_mode);
 		}
 	}
+	if (context_->debug_params.visualization_mode == VisualizationMode::kDepth)
+	{
 
+		float min_depth = std::numeric_limits<float>::max();
+		float max_depth = std::numeric_limits<float>::lowest();
+		for (const float depth : depth_buffer_)
+		{
+			// Skip cleared pixels, they would stretch the range to the far plane.
+			if (std::abs(depth - kClearDepth) < std::numeric_limits<float>::epsilon())
+				continue;
+			min_depth = std::min(min_depth, depth);
+			max_depth = std::max(max_depth, depth);
+		}
+		const float depth_range = max_depth - min_depth;
+		for (uint32_t pixel_index{}; pixel_index < total_pixels; ++pixel_index)
+		{
+			const float depth = depth_buffer_[pixel_index];
+			const float d = depth_range > 0.f
+				? std::clamp((depth - min_depth) / depth_range, 0.f, 1.f)
+				: std::clamp(depth, 0.f, 1.f);
+			surface_info.pixel_buffer[pixel_index] = SDL_MapRGB(
+				surface_info.pixel_format_details, nullptr,
+				static_cast<uint8_t>(d * 255),
+				static_cast<uint8_t>(d * 255),
+				static_cast<uint8_t>(d * 255));
+		}
+	}
 }
 
 void gfx::SoftwareRasterizer::NdcToScreen(Vector4& position, uint32_t width, uint32_t height)
@@ -90,9 +119,15 @@ void gfx::SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& 
 			if (PointInTriangle(v0, v1, v2, pixel, cull_mode, hit))
 			{
 				ColorRgba color{ ColorRgba::White() };
-				if (hit.barycentric_coordinates.has_value() && v0.color.has_value())
+				if (hit.barycentric_coordinates.has_value())
 				{
-					color = InterpolateAttribute(std::array{ v0.color.value(), v1.color.value(),v2.color.value() }, hit.barycentric_coordinates.value());
+					const float z{ InterpolateAttribute(std::array{ v0.position.z, v1.position.z, v2.position.z }, hit.barycentric_coordinates.value()) };
+					if (z < depth_buffer_[px + py * width])
+						continue;
+					else
+						depth_buffer_[px + py * width] = z;
+					if (v0.color.has_value())
+						color = InterpolateAttribute(std::array{ v0.color.value(), v1.color.value(),v2.color.value() }, hit.barycentric_coordinates.value());
 				}
 				context_->surface_info.pixel_buffer[px + py * width] = SDL_MapRGB(
 					context_->surface_info.pixel_format_details, nullptr,

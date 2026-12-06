@@ -38,6 +38,9 @@ namespace gfx
 		template<typename T>
 		static T InterpolateAttribute(const std::array<T, 3>& attributes,
 			const Vector2& barycentric_coordinates);
+
+		std::vector<float> depth_buffer_{};
+		static constexpr float kClearDepth{ 0 };
 	};
 
 
