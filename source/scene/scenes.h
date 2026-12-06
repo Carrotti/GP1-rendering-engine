@@ -181,19 +181,31 @@ namespace gfx
 	{
 		float light_time{ 0.f };
 		uint32_t light_index{ 0 };
-		bool rotating_lights{ true };
+		bool rotating_lights{ false };
 
 		void Setup() override
 		{
 			// Camera setup
-			camera.SetPosition({ 0, 3, -9.f });
+#define CAM 1
+#if CAM == 0
+			camera.SetPosition({ 0, 4, -11.f });
 			camera.SetFovAngle(45.f);
+#elif CAM == 1
+			camera.SetPosition({ 0,8,0 });
+			camera.SetFovAngle(60.f);
+			camera.Pitch(std::numbers::pi_v<float> *-1 / 2);
+#elif CAM == 2
+			camera.SetPosition({ 0,2,6 });
+			camera.SetFovAngle(70.f);
+			camera.Pitch(-0.13f);
+			camera.Yaw(std::numbers::pi_v<float>);
+#endif
 
 			// Light setup
 			light_index = lights_factory.Create<Light>(Light{
-				.origin = {0.f, 4.f, 5.f},
+				.origin = {0.f, 5.f, 0.f},
 				.color = ColorRgba::White(),
-				.intensity = 50.f,
+				.intensity = 30.f,
 				.type = LightType::kPoint });
 
 			// Material setup
@@ -203,34 +215,82 @@ namespace gfx
 				LambertMaterialParams{.diffuse_color = ColorRgba(0.75f, 0.15f, 0.15f) }) };
 			const uint32_t mat_green{ materials_factory.Create<LambertMaterial>(
 				LambertMaterialParams{.diffuse_color = ColorRgba(0.15f, 0.75f, 0.15f) }) };
+			const uint32_t tra_blue{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{
+					.transmission_factor{0.3f},
+					.attenuation_color{0.2f,0.2f,0.7f},
+					.attenuation_distance{3.f}}) };
+			const uint32_t shiny{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{
+					.albedo_color_factor{0.7f,0.4f,0.3f},
+					.metallic_factor{0.5f},
+					.roughness_factor{0.4f},
+				}) };
+			const uint32_t mirror{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{
+					.albedo_color_factor{0.9f,0.9f,1},
+					.metallic_factor{1},
+					.roughness_factor{0.1f},
+				}) };
 
 			// Load bunny mesh
 			AssetLoader loader{};
 			loader.Load("resources/models/bunny/lowpoly_bunny.obj",
-				*this, false, mat_white, false);
+				*this, false, tra_blue, false);
 			objects.at(0).instance_transformation =
-				Matrix::CreateRotationY(static_cast<float>(std::numbers::pi)) * Matrix::CreateScale(2.f, 2.f, 2.f);
+				Matrix::CreateScale(1.5f,1.5f,1.5f) *
+				Matrix::CreateRotationY(std::numbers::pi_v<float> *0.5f) *
+				Matrix::CreateTranslation(2.f, 0, 2.f);
+
+			loader.Load("resources/models/bunny/lowpoly_bunny.obj",
+				*this, false, mat_white, false);
+			objects.at(1).instance_transformation =
+				Matrix::CreateScale(1.5f, 1.5f, 1.5f) *
+				Matrix::CreateRotationY(std::numbers::pi_v<float>) *
+				Matrix::CreateTranslation(-2.f, 0, 2.f);
+
+
+			loader.Load("resources/models/bunny/lowpoly_bunny.obj",
+				*this, false, shiny, false);
+			objects.at(2).instance_transformation =
+				Matrix::CreateScale(1.5f, 1.5f, 1.5f) *
+				Matrix::CreateRotationY(std::numbers::pi_v<float> *3 / 2.f) *
+				Matrix::CreateTranslation(-2.f, 0, -2.f);
+
+
+			loader.Load("resources/models/bunny/lowpoly_bunny.obj",
+				*this, false, mirror, false);
+			objects.at(3).instance_transformation =
+				Matrix::CreateScale(1.5f, 1.5f, 1.5f) *
+				Matrix::CreateRotationY(std::numbers::pi_v<float> *2.f) *
+				Matrix::CreateTranslation(2.f, 0, -2.f);
+
+
 
 			// Cornell box walls (bounded, single-sided)
 			constexpr bool ds{ false };
-			const Vector2 fb_ext{ 5.f, 7.f };
-			const Vector2 wall_ext{ 7.f, 5.f };
+			const Vector2 fb_ext{ 5.f, 5.f };
+			const Vector2 wall_ext{ 5.f, 5.f };
 			const Vector2 back_ext{ 5.f, 5.f };
 			const uint32_t p_floor = primitives_factory.Create<Plane>(
-				Vector3(0.f, 0.f, 3.f), Vector3(0.f, 1.f, 0.f), ds, fb_ext);
+				Vector3(0.f, 0.f, 0.f), Vector3(0.f, 1.f, 0.f), ds, fb_ext);
 			const uint32_t p_ceiling = primitives_factory.Create<Plane>(
-				Vector3(0.f, 10.f, 3.f), Vector3(0.f, -1.f, 0.f), ds, fb_ext);
+				Vector3(0.f, 10.f, 0.f), Vector3(0.f, -1.f, 0.f), ds, fb_ext);
 			const uint32_t p_back = primitives_factory.Create<Plane>(
-				Vector3(0.f, 5.f, 10.f), Vector3(0.f, 0.f, -1.f), ds, back_ext);
+				Vector3(0.f, 5.f, 5.f), Vector3(0.f, 0.f, -1.f), ds, back_ext);
 			const uint32_t p_left = primitives_factory.Create<Plane>(
-				Vector3(-5.f, 5.f, 3.f), Vector3(1.f, 0.f, 0.f), ds, wall_ext);
+				Vector3(-5.f, 5.f, 0.f), Vector3(1.f, 0.f, 0.f), ds, wall_ext);
 			const uint32_t p_right = primitives_factory.Create<Plane>(
-				Vector3(5.f, 5.f, 3.f), Vector3(-1.f, 0.f, 0.f), ds, wall_ext);
+				Vector3(5.f, 5.f, 0.f), Vector3(-1.f, 0.f, 0.f), ds, wall_ext);
+			const uint32_t p_front = primitives_factory.Create<Plane>(
+				Vector3(0.f, 5.f, -5.f), Vector3(0.f, 0.f, 1.f), ds, back_ext);
+
 			objects.push_back({ .primitive_index = p_floor, .material_index = mat_white });
 			objects.push_back({ .primitive_index = p_ceiling, .material_index = mat_white });
 			objects.push_back({ .primitive_index = p_back, .material_index = mat_white });
 			objects.push_back({ .primitive_index = p_left, .material_index = mat_red });
 			objects.push_back({ .primitive_index = p_right, .material_index = mat_green });
+			objects.push_back({ .primitive_index = p_front, .material_index = mat_white });
 		}
 
 		bool Update(const double delta_time) override
@@ -261,7 +321,7 @@ namespace gfx
 	struct DamagedHelmetScene final : public Scene
 	{
 		float rotation_angle{ 0.f };
-		bool rotating_model{ true };
+		bool rotating_model{ false };
 
 		void Setup() override
 		{
