@@ -36,8 +36,8 @@ namespace gfx
 		static bool NotInFrustum(const Vector4& ndc_position);
 
 		template<typename T>
-		static T InterpolateAttribute(const std::array<T, 3>& attributes,
-			const Vector2& barycentric_coordinates, const std::optional<std::array<float, 3>>& depths);
+		static T InterpolateAttribute(const std::array<T, 3>& attributes, const Vector2& barycentric_coordinates, 
+			const std::optional<std::array<float, 3>>& depths = std::nullopt, float inv_interpolated_depth_w = 1.f);
 
 		void InterpolateAllAttributes(const Vertex& v0, const Vertex& v1, const Vertex& v2,
 			const RasterHitRecord& hit_record,
