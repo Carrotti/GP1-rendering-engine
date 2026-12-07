@@ -272,7 +272,7 @@ ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uin
 		const SceneObject& object{ scene->objects.at(object_id) };
 		const Material* material{ scene->materials_factory.Get(object.material_index) };
 		const SurfaceProperties& surface{ material->GetSurfaceProperties(shading_input, scene->textures_factory) };
-		return material->Shade(shading_input, surface);
+		return material->Shade(shading_input, surface).ToSrgb();
 	}
 	}
 }
