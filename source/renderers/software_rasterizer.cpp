@@ -59,20 +59,45 @@ void SoftwareRasterizer::Render()
 		//make copy of mesh and transform that
 		TriangleMesh mesh{ *active_scene->primitives_factory.GetAs<TriangleMesh>(object.primitive_index) };
 		TransformMesh(&mesh, world_matrix, view_matrix, proj_matrix);
-
 		uint32_t indices_count{ static_cast<uint32_t>(mesh.indices.size()) };
-		for (uint32_t vertex_idx{}; vertex_idx < indices_count; vertex_idx += 3)
-		{
-			Vertex v0{ mesh.vertices.at(mesh.indices.at(vertex_idx)) };
-			Vertex v1{ mesh.vertices.at(mesh.indices.at(vertex_idx + 1)) };
-			Vertex v2{ mesh.vertices.at(mesh.indices.at(vertex_idx + 2)) };
-			if (NotInFrustum(v0.position) || NotInFrustum(v1.position) || NotInFrustum(v2.position)) continue;
-			NdcToScreen(v0.position, surface_info.width, surface_info.height);
-			NdcToScreen(v1.position, surface_info.width, surface_info.height);
-			NdcToScreen(v2.position, surface_info.width, surface_info.height);
-			//vertices now in screen/raster space
 
-			RasterizeTriangle(v0, v1, v2, object.primitive_index, active_scene, mesh.cull_mode);
+		Vertex v0, v1, v2;
+		//TODO: fix code duplication
+		switch (mesh.primitive_topology)
+		{
+		case PrimitiveTopology::kTriangleList:
+			for (uint32_t vertex_idx{}; vertex_idx < indices_count; vertex_idx += 3)
+			{
+				v0 = mesh.vertices.at(mesh.indices.at(vertex_idx));
+				v1 = mesh.vertices.at(mesh.indices.at(vertex_idx + 1));
+				v2 = mesh.vertices.at(mesh.indices.at(vertex_idx + 2));
+
+				if (NotInFrustum(v0.position) || NotInFrustum(v1.position) || NotInFrustum(v2.position)) continue;
+				NdcToScreen(v0.position, surface_info.width, surface_info.height);
+				NdcToScreen(v1.position, surface_info.width, surface_info.height);
+				NdcToScreen(v2.position, surface_info.width, surface_info.height);
+				//vertices now in screen/raster space
+
+				RasterizeTriangle(v0, v1, v2, object.primitive_index, active_scene, mesh.cull_mode);
+			}
+			break;
+		case PrimitiveTopology::kTriangleStrip:
+			for (uint32_t vertex_idx{}; vertex_idx < indices_count - 2; ++vertex_idx)
+			{
+				v0 = mesh.vertices.at(mesh.indices.at(vertex_idx));
+				v1 = mesh.vertices.at(mesh.indices.at(vertex_idx + 1));
+				v2 = mesh.vertices.at(mesh.indices.at(vertex_idx + 2));
+				if ((vertex_idx & 1) == 1) std::swap(v1, v2);
+
+				if (NotInFrustum(v0.position) || NotInFrustum(v1.position) || NotInFrustum(v2.position)) continue;
+				NdcToScreen(v0.position, surface_info.width, surface_info.height);
+				NdcToScreen(v1.position, surface_info.width, surface_info.height);
+				NdcToScreen(v2.position, surface_info.width, surface_info.height);
+				//vertices now in screen/raster space
+
+				RasterizeTriangle(v0, v1, v2, object.primitive_index, active_scene, mesh.cull_mode);
+			}
+			break;
 		}
 	}
 	if (context_->debug_params.visualization_mode == VisualizationMode::kDepth)
@@ -109,12 +134,12 @@ void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, c
 
 	for (uint32_t px{ min_x }; px < max_x; ++px)
 	{
-		for (uint32_t py{ min_y }; py < max_y ; ++py)
+		for (uint32_t py{ min_y }; py < max_y; ++py)
 		{
 
 			if (context_->debug_params.show_bounding_boxes)
 			{
-				ColorRgba color( static_cast<float>(object_id & 1), static_cast<float>((object_id >> 1) & 1), static_cast<float>((object_id >> 2) & 1));
+				ColorRgba color(static_cast<float>(object_id & 1), static_cast<float>((object_id >> 1) & 1), static_cast<float>((object_id >> 2) & 1));
 				context_->surface_info.pixel_buffer[px + py * width] = SDL_MapRGB(
 					context_->surface_info.pixel_format_details, nullptr,
 					uint8_t(color.r * 255),
@@ -176,7 +201,7 @@ void SoftwareRasterizer::TransformMesh(TriangleMesh* mesh, const Matrix& world_m
 	{
 		//apply wvp to go into clip space
 		v.position = wvp_matrix.TransformPoint(v.position);
-		
+
 		//perspective divide
 		v.position.x /= v.position.w;
 		v.position.y /= v.position.w;
@@ -200,12 +225,12 @@ bool SoftwareRasterizer::NotInFrustum(const Vector4& ndc_position)
 		ndc_position.z < 0 || ndc_position.z > 1;
 }
 
-void gfx::SoftwareRasterizer::InterpolateAllAttributes(const Vertex& v0, const Vertex& v1, const Vertex& v2, 
-	const RasterHitRecord& hit_record, const std::optional<std::array<float, 3>>& vertex_depths, 
+void gfx::SoftwareRasterizer::InterpolateAllAttributes(const Vertex& v0, const Vertex& v1, const Vertex& v2,
+	const RasterHitRecord& hit_record, const std::optional<std::array<float, 3>>& vertex_depths,
 	float inv_interpolated_depth_w, ShadingInput& shading_input)
 {
 	if (!hit_record.barycentric_coordinates.has_value()) return;
-	shading_input.world_position = InterpolateAttribute(std::array{ v0.position,v1.position,v2.position }, 
+	shading_input.world_position = InterpolateAttribute(std::array{ v0.position,v1.position,v2.position },
 		hit_record.barycentric_coordinates.value(), vertex_depths);
 	if (v0.color.has_value() && v1.color.has_value() && v2.color.has_value())
 		shading_input.color = InterpolateAttribute(std::array{ v0.color.value(),v1.color.value(),v2.color.value() },
@@ -252,7 +277,7 @@ ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uin
 }
 
 template<typename T>
-T SoftwareRasterizer::InterpolateAttribute(const std::array<T, 3>& attributes, const Vector2& barycentric_coordinates, 
+T SoftwareRasterizer::InterpolateAttribute(const std::array<T, 3>& attributes, const Vector2& barycentric_coordinates,
 	const std::optional<std::array<float, 3>>& depths)
 {
 	const float w1{ barycentric_coordinates.x };
