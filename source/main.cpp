@@ -4,8 +4,8 @@
 //  Copyright (c) 2026 Matthieu Delaere. All rights reserved.
 //==============================================================
 //--- Renderer Selection ---
-//#define SOFTWARE_PATH_TRACER
-#define SOFTWARE_RASTERIZER
+#define SOFTWARE_PATH_TRACER
+//#define SOFTWARE_RASTERIZER
 //#define HARDWARE_RASTERIZER
 
 //--- Defines ---

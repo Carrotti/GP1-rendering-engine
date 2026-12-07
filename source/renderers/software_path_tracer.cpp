@@ -17,6 +17,7 @@
 #include <chrono>
 #include <vector>
 
+#define _WHOLE_FRAME_RENDER 1
 using namespace gfx;
 
 // =============================================================================
@@ -104,7 +105,6 @@ void SoftwarePathTracer::Render()
 	const auto start{ Clock::now() };
 	constexpr auto time_budget{ std::chrono::milliseconds(16) };
 
-#define _WHOLE_FRAME_RENDER 1
 #if _WHOLE_FRAME_RENDER == 1
 	const uint32_t min_block{ total_indices };
 #else

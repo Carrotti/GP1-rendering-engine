@@ -149,8 +149,7 @@ ColorRgba SoftwarePathTracer::TracePath(const Ray& ray, const Scene* scene, uint
 		}
 		
 		throughput *= bounce_sample.weight;
-		// Apply ambient occlusion
-		throughput *= std::clamp(surface.occlusion, 0.f, 1.f);
+
 
 		// Start next ray from correct side of the surface
 		const bool same_side_as_normal{ Vector3::Dot(bounce_sample.direction, shading_input.world_normal) > 0.f };
