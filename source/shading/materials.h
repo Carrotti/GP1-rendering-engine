@@ -195,19 +195,29 @@ namespace gfx
 		[[nodiscard]] SurfaceProperties GetSurfaceProperties(const ShadingInput& input,
 			const Factory<Texture>& textures) const override
 		{
-			//TODO
-			assert(false && "Not Implemented");
-			(void)input; (void)textures;
-			return {};
+			ColorRgba albedo{ params_.color };
+			if (input.texture_coordinates.has_value() && params_.color_texture.has_value())
+			{
+				const Texture* alb_tex{ textures.Get(params_.color_texture.value()) };
+				ColorRgba tex_albedo{ alb_tex->Sample(input.texture_coordinates.value()) };
+				if (alb_tex->IsSrgb()) tex_albedo = tex_albedo.ToLinear();
+				albedo *= tex_albedo;
+			}
+			if (input.color.has_value())
+				albedo *= input.color.value();
+			return
+			{
+				.albedo = albedo,
+				.shading_normal = input.world_normal,
+				.alpha_params = params_.alpha_params,
+			};
 		}
 
 		[[nodiscard]] ColorRgba Shade(const ShadingInput& input,
 			const SurfaceProperties& surface) const override
 		{
-			//TODO
-			assert(false && "Not Implemented");
-			(void)input; (void)surface;
-			return {};
+			(void)input;
+			return surface.albedo;
 		}
 	};
 

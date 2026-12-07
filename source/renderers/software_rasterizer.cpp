@@ -252,7 +252,6 @@ void gfx::SoftwareRasterizer::InterpolateAllAttributes(const Vertex& v0, const V
 
 ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uint32_t object_id, const Scene* scene)
 {
-	(void)object_id; (void)scene;
 	switch (context_->debug_params.visualization_mode)
 	{
 	case VisualizationMode::kNormals:
@@ -269,10 +268,12 @@ ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uin
 		else
 			return ColorRgba::Black();
 	default:
-		if (shading_input.color.has_value())
-			return shading_input.color.value();
-		else
-			return ColorRgba::White();
+	{
+		const SceneObject& object{ scene->objects.at(object_id) };
+		const Material* material{ scene->materials_factory.Get(object.material_index) };
+		const SurfaceProperties& surface{ material->GetSurfaceProperties(shading_input, scene->textures_factory) };
+		return material->Shade(shading_input, surface);
+	}
 	}
 }
 
