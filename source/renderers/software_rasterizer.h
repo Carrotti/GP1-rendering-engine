@@ -58,6 +58,8 @@ namespace gfx
 		Vector3 camera_pos{};
 
 		static ColorRgba CalculateRadiance(const Light* light, const Vector3& world_position);
+
+		static void BufferColor(const SurfaceInfo& surface_info, uint32_t pixel_idx, const ColorRgba& color);
 	};
 
 

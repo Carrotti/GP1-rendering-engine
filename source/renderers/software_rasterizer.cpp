@@ -53,7 +53,7 @@ void SoftwareRasterizer::Render()
 	inv_proj = proj_matrix.GetInverse();
 	camera_pos = active_scene->camera.GetPosition();
 
-	for (const auto& object : active_scene->objects)
+	for (const SceneObject& object : active_scene->objects)
 	{
 		const Matrix world_matrix{ object.instance_transformation.has_value() ?
 			object.instance_transformation.value() :
@@ -64,43 +64,23 @@ void SoftwareRasterizer::Render()
 		TransformMesh(&mesh, world_matrix, view_matrix, proj_matrix);
 		uint32_t indices_count{ static_cast<uint32_t>(mesh.indices.size()) };
 
-		Vertex v0, v1, v2;
-		//TODO: fix code duplication
-		switch (mesh.primitive_topology)
+		const bool is_triangle_strip{ mesh.primitive_topology == PrimitiveTopology::kTriangleStrip };
+		uint32_t vertex_idx{};
+		while (vertex_idx < (is_triangle_strip ? indices_count - 2 : indices_count))
 		{
-		case PrimitiveTopology::kTriangleList:
-			for (uint32_t vertex_idx{}; vertex_idx < indices_count; vertex_idx += 3)
-			{
-				v0 = mesh.vertices.at(mesh.indices.at(vertex_idx));
-				v1 = mesh.vertices.at(mesh.indices.at(vertex_idx + 1));
-				v2 = mesh.vertices.at(mesh.indices.at(vertex_idx + 2));
+			Vertex v0 = mesh.vertices.at(mesh.indices.at(vertex_idx));
+			Vertex v1 = mesh.vertices.at(mesh.indices.at(vertex_idx + 1));
+			Vertex v2 = mesh.vertices.at(mesh.indices.at(vertex_idx + 2));
+			if (is_triangle_strip && (vertex_idx & 1) == 1) std::swap(v1, v2);
 
-				if (NotInFrustum(v0.position) || NotInFrustum(v1.position) || NotInFrustum(v2.position)) continue;
-				NdcToScreen(v0.position, surface_info.width, surface_info.height);
-				NdcToScreen(v1.position, surface_info.width, surface_info.height);
-				NdcToScreen(v2.position, surface_info.width, surface_info.height);
-				//vertices now in screen/raster space
+			vertex_idx += (is_triangle_strip ? 1 : 3);
+			if (NotInFrustum(v0.position) && NotInFrustum(v1.position) && NotInFrustum(v2.position)) continue;
+			NdcToScreen(v0.position, surface_info.width, surface_info.height);
+			NdcToScreen(v1.position, surface_info.width, surface_info.height);
+			NdcToScreen(v2.position, surface_info.width, surface_info.height);
+			//vertices now in screen/raster space
 
-				RasterizeTriangle(v0, v1, v2, object.primitive_index, active_scene, mesh.cull_mode);
-			}
-			break;
-		case PrimitiveTopology::kTriangleStrip:
-			for (uint32_t vertex_idx{}; vertex_idx < indices_count - 2; ++vertex_idx)
-			{
-				v0 = mesh.vertices.at(mesh.indices.at(vertex_idx));
-				v1 = mesh.vertices.at(mesh.indices.at(vertex_idx + 1));
-				v2 = mesh.vertices.at(mesh.indices.at(vertex_idx + 2));
-				if ((vertex_idx & 1) == 1) std::swap(v1, v2);
-
-				if (NotInFrustum(v0.position) || NotInFrustum(v1.position) || NotInFrustum(v2.position)) continue;
-				NdcToScreen(v0.position, surface_info.width, surface_info.height);
-				NdcToScreen(v1.position, surface_info.width, surface_info.height);
-				NdcToScreen(v2.position, surface_info.width, surface_info.height);
-				//vertices now in screen/raster space
-
-				RasterizeTriangle(v0, v1, v2, object.primitive_index, active_scene, mesh.cull_mode);
-			}
-			break;
+			RasterizeTriangle(v0, v1, v2, object.primitive_index, active_scene, mesh.cull_mode);
 		}
 	}
 	if (context_->debug_params.visualization_mode == VisualizationMode::kDepth)
@@ -108,19 +88,23 @@ void SoftwareRasterizer::Render()
 		for (uint32_t pixel_index{}; pixel_index < total_pixels; ++pixel_index)
 		{
 			const float depth = depth_buffer_[pixel_index];
-			surface_info.pixel_buffer[pixel_index] = SDL_MapRGB(
-				surface_info.pixel_format_details, nullptr,
-				static_cast<uint8_t>(depth * 255),
-				static_cast<uint8_t>(depth * 255),
-				static_cast<uint8_t>(depth * 255));
+			BufferColor(surface_info, pixel_index, { depth, depth, depth });
 		}
 	}
 }
 
-void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2,
-	uint32_t object_id, [[maybe_unused]] const Scene* scene, CullMode cull_mode)
+void gfx::SoftwareRasterizer::BufferColor(const SurfaceInfo& surface_info, uint32_t pixel_idx, const ColorRgba& color)
 {
+	surface_info.pixel_buffer[pixel_idx] = SDL_MapRGB(
+		surface_info.pixel_format_details, nullptr,
+		static_cast<uint8_t>(color.r * 255),
+		static_cast<uint8_t>(color.g * 255),
+		static_cast<uint8_t>(color.b * 255));
+}
 
+void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2,
+	uint32_t object_id, const Scene* scene, CullMode cull_mode)
+{
 	const uint32_t width{ context_->surface_info.width };
 	const uint32_t height{ context_->surface_info.height };
 
@@ -130,19 +114,15 @@ void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, c
 	const uint32_t min_y{ static_cast<uint32_t>(std::clamp(std::min({v0.position.y, v1.position.y, v2.position.y}), 0.f, height - 1.f)) };
 	const uint32_t max_y{ static_cast<uint32_t>(std::clamp(std::max({v0.position.y, v1.position.y, v2.position.y}), 0.f, height - 1.f)) };
 
-	for (uint32_t px{ min_x }; px < max_x; ++px)
+	for (uint32_t px{ min_x }; px <= max_x; ++px)
 	{
-		for (uint32_t py{ min_y }; py < max_y; ++py)
+		for (uint32_t py{ min_y }; py <= max_y; ++py)
 		{
-
+			const uint32_t pixel_idx{ px + py * width };
 			if (context_->debug_params.show_bounding_boxes)
 			{
 				ColorRgba color(static_cast<float>(object_id & 1), static_cast<float>((object_id >> 1) & 1), static_cast<float>((object_id >> 2) & 1));
-				context_->surface_info.pixel_buffer[px + py * width] = SDL_MapRGB(
-					context_->surface_info.pixel_format_details, nullptr,
-					uint8_t(color.r * 255),
-					uint8_t(color.g * 255),
-					uint8_t(color.b * 255));
+				BufferColor(context_->surface_info, pixel_idx, color);
 				continue;
 			}
 			RasterHitRecord hit{};
@@ -150,29 +130,27 @@ void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, c
 			const Vector2 pixel{ px + 0.5f, py + 0.5f };
 			if (PointInTriangle(v0, v1, v2, pixel, cull_mode, hit))
 			{
-				//depth test
-				const float z{ InterpolateAttribute(std::array{v0.position.z,v1.position.z, v2.position.z}, hit.barycentric_coordinates.value()) };
-				if (z < depth_buffer_[px + py * width]) continue;
-				else depth_buffer_[px + py * width] = z;
+				//depth interpolation + test
+				const float interpolated_depth_z{ InterpolateAttribute(std::array{v0.position.z,v1.position.z, v2.position.z}, 
+					hit.barycentric_coordinates.value()) };
+				if (interpolated_depth_z < depth_buffer_[pixel_idx]) continue;
+				else depth_buffer_[pixel_idx] = interpolated_depth_z;
 
+				//attribute interpolation
 				ShadingInput shading_input{};
 				std::optional<std::array<float, 3>> vertex_depths{ { v0.position.w, v1.position.w, v2.position.w } };
-				float inv_interpolated_depth_w{ 1.f /
-					InterpolateAttribute(std::array{1.f / v0.position.w, 1.f / v1.position.w, 1.f / v2.position.w},
-						hit.barycentric_coordinates.value()) };
-				InterpolateAllAttributes(v0, v1, v2, hit, vertex_depths, inv_interpolated_depth_w, shading_input);
+				float interpolated_depth_w{ InterpolateAttribute(std::array{1.f / v0.position.w, 1.f / v1.position.w, 1.f / v2.position.w},
+					hit.barycentric_coordinates.value()) };
+				InterpolateAllAttributes(v0, v1, v2, hit, vertex_depths, 1 / interpolated_depth_w, shading_input);
 
-				const Vector3 world_position{ GetWorldPositionFromDepth(1 / inv_interpolated_depth_w,px,py,width,height,inv_proj,inv_view) };
+				//pixel shading stage
+				//reconstruction world_pos and view_dir
+				const Vector3 world_position{ GetWorldPositionFromDepth(interpolated_depth_w,px,py,width,height,inv_proj,inv_view) };
 				shading_input.world_position = world_position;
 				shading_input.view_direction = Vector3(camera_pos - world_position).Normalized();
 				ColorRgba final_color{ ShadeFragment(shading_input, object_id, scene) };
 				final_color.Clamp();
-
-				context_->surface_info.pixel_buffer[px + py * width] = SDL_MapRGB(
-					context_->surface_info.pixel_format_details, nullptr,
-					uint8_t(final_color.r * 255),
-					uint8_t(final_color.g * 255),
-					uint8_t(final_color.b * 255));
+				BufferColor(context_->surface_info, pixel_idx, final_color);
 			}
 		}
 	}
@@ -180,16 +158,15 @@ void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, c
 
 bool SoftwareRasterizer::PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, const Vector2& pixel, CullMode cull_mode, RasterHitRecord& hit_record)
 {
-	Vector4 p0{ v0.position }, p1{ v1.position }, p2{ v2.position };
+	const Vector4 p0{ v0.position }, p1{ v1.position }, p2{ v2.position };
 	const Vector2 e0{ p1 - p0 };
 	const Vector2 e1{ p2 - p1 };
 	const Vector2 e2{ p0 - p2 };
 
 	const float area{ Vector2::Cross(e0, -e2) };
-	if (cull_mode == CullMode::kBackFaceCulling && area <= 0.f) return false;
-	else if (cull_mode == CullMode::kFrontFaceCulling && area >= 0.f) return false;
+	if (cull_mode == CullMode::kBackFaceCulling && area < 0.f) return false;
+	else if (cull_mode == CullMode::kFrontFaceCulling && area > 0.f) return false;
 	else if (area == 0.f) return false;
-
 
 	const float a0{ Vector2::Cross(e0, pixel - p0) };
 	const float a1{ Vector2::Cross(e1, pixel - p1) };
@@ -219,6 +196,7 @@ void SoftwareRasterizer::TransformMesh(TriangleMesh* mesh, const Matrix& world_m
 		v.position.z /= v.position.w;
 		//vertices now in ndc
 
+		//normals we just want in world space
 		if (v.normal.has_value())
 			v.normal = world_matrix.TransformNormal(v.normal.value());
 		if (v.tangent.has_value())
