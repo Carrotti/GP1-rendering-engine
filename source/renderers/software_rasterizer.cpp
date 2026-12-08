@@ -296,7 +296,7 @@ ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uin
 				ColorRgba brdf{ material->Shade(shading_input, surface) };
 				accumulated_color += radiance * cos_theta * brdf;
 			}
-			return accumulated_color.ToSrgb();
+			return accumulated_color.Tonemap(context_->debug_params.tone_map_operator).ToSrgb();
 		}
 	}
 	}
