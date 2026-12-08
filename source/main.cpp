@@ -267,6 +267,7 @@ int main(int, char**)
 	context.scene_manager->CreateScene<RoninScene>();
 	context.scene_manager->CreateScene<MakarovScene>();
 #elif defined(SOFTWARE_RASTERIZER)
+	context.scene_manager->CreateScene<AlphaBlendModeTestScene>();
 	context.scene_manager->CreateScene<DamagedHelmetScene>();
 	context.scene_manager->CreateScene<QuadScene>();
 	context.scene_manager->CreateScene<ColorTriangleScene>();

@@ -53,36 +53,29 @@ void SoftwareRasterizer::Render()
 	inv_proj = proj_matrix.GetInverse();
 	camera_pos = active_scene->camera.GetPosition();
 
+	std::vector<SceneObject> opaque_objs{};
+	std::vector<SceneObject> transparent_objs{};
 	for (const SceneObject& object : active_scene->objects)
 	{
-		const Matrix world_matrix{ object.instance_transformation.has_value() ?
-			object.instance_transformation.value() :
-			Matrix{} };
-
-		//make copy of mesh and transform that
-		TriangleMesh mesh{ *active_scene->primitives_factory.GetAs<TriangleMesh>(object.primitive_index) };
-		TransformMesh(&mesh, world_matrix, view_matrix, proj_matrix);
-		uint32_t indices_count{ static_cast<uint32_t>(mesh.indices.size()) };
-
-		const bool is_triangle_strip{ mesh.primitive_topology == PrimitiveTopology::kTriangleStrip };
-		uint32_t vertex_idx{};
-		while (vertex_idx < (is_triangle_strip ? indices_count - 2 : indices_count))
-		{
-			Vertex v0 = mesh.vertices.at(mesh.indices.at(vertex_idx));
-			Vertex v1 = mesh.vertices.at(mesh.indices.at(vertex_idx + 1));
-			Vertex v2 = mesh.vertices.at(mesh.indices.at(vertex_idx + 2));
-			if (is_triangle_strip && (vertex_idx & 1) == 1) std::swap(v1, v2);
-
-			vertex_idx += (is_triangle_strip ? 1 : 3);
-			if (NotInFrustum(v0.position) && NotInFrustum(v1.position) && NotInFrustum(v2.position)) continue;
-			NdcToScreen(v0.position, surface_info.width, surface_info.height);
-			NdcToScreen(v1.position, surface_info.width, surface_info.height);
-			NdcToScreen(v2.position, surface_info.width, surface_info.height);
-			//vertices now in screen/raster space
-
-			RasterizeTriangle(v0, v1, v2, object.primitive_index, active_scene, mesh.cull_mode);
-		}
+		Material* material{ active_scene->materials_factory.Get(object.material_index) };
+		if (material->GetAlphaMode() == AlphaMode::kOpaque)
+			opaque_objs.push_back(object);
+		else
+			transparent_objs.push_back(object);
 	}
+	
+	std::sort(transparent_objs.begin(), transparent_objs.end(), 
+		[this](const SceneObject& a, const SceneObject& b) 
+		{
+			const Vector3 pos_a{ a.instance_transformation.has_value() ? a.instance_transformation.value().GetTranslation() : Vector3{} };
+			const Vector3 pos_b{ b.instance_transformation.has_value() ? b.instance_transformation.value().GetTranslation() : Vector3{} };
+			return (camera_pos - pos_a).SqrMagnitude() > (camera_pos - pos_b).SqrMagnitude(); //farthest first
+		});
+	for (const SceneObject& opaque_obj : opaque_objs)
+		PerObjectFunction(opaque_obj, active_scene, view_matrix, proj_matrix, surface_info, true);
+	for (const SceneObject& transparent_obj : transparent_objs)
+		PerObjectFunction(transparent_obj, active_scene, view_matrix, proj_matrix, surface_info, false);
+
 	if (context_->debug_params.visualization_mode == VisualizationMode::kDepth)
 	{
 		for (uint32_t pixel_index{}; pixel_index < total_pixels; ++pixel_index)
@@ -90,6 +83,38 @@ void SoftwareRasterizer::Render()
 			const float depth = depth_buffer_[pixel_index];
 			BufferColor(surface_info, pixel_index, { depth });
 		}
+	}
+}
+
+void gfx::SoftwareRasterizer::PerObjectFunction(const SceneObject& object, const Scene* active_scene, 
+	const Matrix& view_matrix, const Matrix& proj_matrix, const SurfaceInfo& surface_info, bool is_opaque_pass)
+{
+	const Matrix world_matrix{ object.instance_transformation.has_value() ?
+			object.instance_transformation.value() :
+			Matrix{} };
+
+	//make copy of mesh and transform that
+	TriangleMesh mesh{ *active_scene->primitives_factory.GetAs<TriangleMesh>(object.primitive_index) };
+	TransformMesh(&mesh, world_matrix, view_matrix, proj_matrix);
+	uint32_t indices_count{ static_cast<uint32_t>(mesh.indices.size()) };
+
+	const bool is_triangle_strip{ mesh.primitive_topology == PrimitiveTopology::kTriangleStrip };
+	uint32_t vertex_idx{};
+	while (vertex_idx < (is_triangle_strip ? indices_count - 2 : indices_count))
+	{
+		Vertex v0 = mesh.vertices.at(mesh.indices.at(vertex_idx));
+		Vertex v1 = mesh.vertices.at(mesh.indices.at(vertex_idx + 1));
+		Vertex v2 = mesh.vertices.at(mesh.indices.at(vertex_idx + 2));
+		if (is_triangle_strip && (vertex_idx & 1) == 1) std::swap(v1, v2);
+
+		vertex_idx += (is_triangle_strip ? 1 : 3);
+		if (NotInFrustum(v0.position) && NotInFrustum(v1.position) && NotInFrustum(v2.position)) continue;
+		NdcToScreen(v0.position, surface_info.width, surface_info.height);
+		NdcToScreen(v1.position, surface_info.width, surface_info.height);
+		NdcToScreen(v2.position, surface_info.width, surface_info.height);
+		//vertices now in screen/raster space
+
+		RasterizeTriangle(v0, v1, v2, object.primitive_index, active_scene, mesh.cull_mode, is_opaque_pass);
 	}
 }
 
@@ -103,7 +128,7 @@ void gfx::SoftwareRasterizer::BufferColor(const SurfaceInfo& surface_info, uint3
 }
 
 void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2,
-	uint32_t object_id, const Scene* scene, CullMode cull_mode)
+	uint32_t object_id, const Scene* scene, CullMode cull_mode, bool is_opaque_pass)
 {
 	const uint32_t width{ context_->surface_info.width };
 	const uint32_t height{ context_->surface_info.height };
@@ -134,7 +159,6 @@ void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, c
 				const float interpolated_depth_z{ InterpolateAttribute(std::array{v0.position.z,v1.position.z, v2.position.z}, 
 					hit.barycentric_coordinates.value()) };
 				if (interpolated_depth_z < depth_buffer_[pixel_idx]) continue;
-				else depth_buffer_[pixel_idx] = interpolated_depth_z;
 
 				//attribute interpolation
 				ShadingInput shading_input{};
@@ -148,7 +172,21 @@ void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, c
 				const Vector3 world_position{ GetWorldPositionFromDepth(interpolated_depth_w,px,py,width,height,inv_proj,inv_view) };
 				shading_input.world_position = world_position;
 				shading_input.view_direction = Vector3(camera_pos - world_position).Normalized();
-				ColorRgba final_color{ ShadeFragment(shading_input, object_id, scene) };
+				std::optional<ColorRgba> src_color{ ShadeFragment(shading_input, object_id, scene) };
+				if (!src_color.has_value()) continue;
+				//late-z depth write
+				if (interpolated_depth_z >= depth_buffer_[pixel_idx]) 
+					depth_buffer_[pixel_idx] = interpolated_depth_z;
+				//opacity blend mode
+				ColorRgba final_color{ src_color.value() };
+				if (!is_opaque_pass)
+				{
+					uint8_t r{}, g{}, b{};
+					SDL_GetRGB(context_->surface_info.pixel_buffer[pixel_idx], context_->surface_info.pixel_format_details, nullptr, &r, &g, &b);
+					ColorRgba dst_color{ r / 255.f, g / 255.f, b / 255.f };
+					const float a{ final_color.a };
+					final_color = (a * src_color.value().ToLinear() + (1 - a) * dst_color.ToLinear()).ToSrgb();
+				}
 				final_color.Clamp();
 				BufferColor(context_->surface_info, pixel_idx, final_color);
 			}
@@ -249,12 +287,15 @@ void gfx::SoftwareRasterizer::InterpolateAllAttributes(const Vertex& v0, const V
 			hit_record.barycentric_coordinates.value(), vertex_depths, inv_interpolated_depth_w).Normalized();
 }
 
-ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uint32_t object_id, const Scene* scene)
+std::optional<ColorRgba> gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uint32_t object_id, const Scene* scene)
 {
 
 	const SceneObject& object{ scene->objects.at(object_id) };
 	Material* material{ scene->materials_factory.Get(object.material_index) };
 	const SurfaceProperties& surface{ material->GetSurfaceProperties(shading_input, scene->textures_factory) };
+	if (surface.alpha_params.mode == AlphaMode::kMask && surface.albedo.a < surface.alpha_params.cutoff)
+		return std::nullopt;
+
 	shading_input.world_normal = surface.shading_normal;
 
 	switch (context_->debug_params.visualization_mode)
@@ -273,7 +314,7 @@ ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uin
 	}
 	case VisualizationMode::kUV:
 		if (shading_input.texture_coordinates.has_value())
-			return { shading_input.texture_coordinates.value().x, shading_input.texture_coordinates.value().y, 0 };
+			return ColorRgba(shading_input.texture_coordinates.value().x, shading_input.texture_coordinates.value().y, 0);
 		else
 			return ColorRgba::Black();
 	case VisualizationMode::kOcclusion:
@@ -299,6 +340,7 @@ ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uin
 				accumulated_color += radiance * cos_theta * brdf;
 			}
 			accumulated_color *= surface.occlusion;
+			accumulated_color.a = surface.albedo.a;
 			return accumulated_color.Tonemap(context_->debug_params.tone_map_operator).ToSrgb();
 		}
 	}

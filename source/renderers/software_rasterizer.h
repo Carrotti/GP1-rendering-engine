@@ -30,8 +30,10 @@ namespace gfx
 		void Render() override;
 
 		static void NdcToScreen(Vector4& position, uint32_t width, uint32_t height);
-		void RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, uint32_t object_id, const Scene* scene, CullMode cull_mode);
-		static bool PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, const Vector2& pixel, CullMode cull_mode, RasterHitRecord& hit_record);
+		void RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, 
+			uint32_t object_id, const Scene* scene, CullMode cull_mode, bool is_opaque_pass = true);
+		static bool PointInTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2, 
+			const Vector2& pixel, CullMode cull_mode, RasterHitRecord& hit_record);
 		void TransformMesh(TriangleMesh* mesh, const Matrix& world_matrix, const Matrix& view_matrix, const Matrix& projection_matrix);
 		static bool NotInFrustum(const Vector4& ndc_position);
 
@@ -44,7 +46,7 @@ namespace gfx
 			const std::optional<std::array<float, 3>>& vertex_depths,
 			float inv_interpolated_depth_w, ShadingInput& shading_input);
 
-		ColorRgba ShadeFragment(ShadingInput shading_input, uint32_t object_id, const Scene* scene);
+		std::optional<ColorRgba> ShadeFragment(ShadingInput shading_input, uint32_t object_id, const Scene* scene);
 
 		std::vector<float> depth_buffer_{};
 		static constexpr float kClearDepth{ 0 };
@@ -60,6 +62,9 @@ namespace gfx
 		static ColorRgba CalculateRadiance(const Light* light, const Vector3& world_position);
 
 		static void BufferColor(const SurfaceInfo& surface_info, uint32_t pixel_idx, const ColorRgba& color);
+
+		void PerObjectFunction(const SceneObject& object, const Scene* active_scene, 
+			const Matrix& view_matrix, const Matrix& proj_matrix, const SurfaceInfo& surface_info, bool is_opaque_pass);
 	};
 
 
