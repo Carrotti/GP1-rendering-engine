@@ -56,6 +56,8 @@ namespace gfx
 		Matrix inv_view{};
 		Matrix inv_proj{};
 		Vector3 camera_pos{};
+
+		static ColorRgba CalculateRadiance(const Light* light, const Vector3& world_position);
 	};
 
 

@@ -166,9 +166,7 @@ void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, c
 				shading_input.world_position = world_position;
 				shading_input.view_direction = Vector3(camera_pos - world_position).Normalized();
 				ColorRgba final_color{ ShadeFragment(shading_input, object_id, scene) };
-				const Vector3& vd = shading_input.view_direction;
-				final_color = ColorRgba((vd.x + 1.f) * 0.5f, (vd.y + 1.f) * 0.5f, (vd.z + 1.f) * 0.5f);
-
+				final_color.Clamp();
 
 				context_->surface_info.pixel_buffer[px + py * width] = SDL_MapRGB(
 					context_->surface_info.pixel_format_details, nullptr,
@@ -224,9 +222,9 @@ void SoftwareRasterizer::TransformMesh(TriangleMesh* mesh, const Matrix& world_m
 		if (v.normal.has_value())
 			v.normal = world_matrix.TransformNormal(v.normal.value());
 		if (v.tangent.has_value())
-			v.tangent = world_matrix.TransformNormal(v.tangent.value());
+			v.tangent = world_matrix.TransformVector(v.tangent.value());
 		if (v.bitangent.has_value())
-			v.bitangent = world_matrix.TransformNormal(v.bitangent.value());
+			v.bitangent = world_matrix.TransformVector(v.bitangent.value());
 	}
 }
 
@@ -275,8 +273,18 @@ void gfx::SoftwareRasterizer::InterpolateAllAttributes(const Vertex& v0, const V
 
 ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uint32_t object_id, const Scene* scene)
 {
+
+	const SceneObject& object{ scene->objects.at(object_id) };
+	Material* material{ scene->materials_factory.Get(object.material_index) };
+	const SurfaceProperties& surface{ material->GetSurfaceProperties(shading_input, scene->textures_factory) };
+	shading_input.world_normal = surface.shading_normal;
+
 	switch (context_->debug_params.visualization_mode)
 	{
+	case VisualizationMode::kAlbedo:
+		return surface.albedo;
+	case VisualizationMode::kMetallicRoughness:
+		return ColorRgba(0, surface.roughness, surface.metallic);
 	case VisualizationMode::kNormals:
 	{
 		const Vector3& n = shading_input.world_normal;
@@ -292,10 +300,26 @@ ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uin
 			return ColorRgba::Black();
 	default:
 	{
-		const SceneObject& object{ scene->objects.at(object_id) };
-		const Material* material{ scene->materials_factory.Get(object.material_index) };
-		const SurfaceProperties& surface{ material->GetSurfaceProperties(shading_input, scene->textures_factory) };
-		return material->Shade(shading_input, surface).ToSrgb();
+		if (dynamic_cast<UnlitMaterial*>(material))
+		{
+			return material->Shade(shading_input, surface).ToSrgb();
+		}
+		else
+		{
+			ColorRgba accumulated_color{};
+			for (const Light* light : scene->lights_factory.GetAll())
+			{
+				Vector3 light_dir{ light->type == LightType::kDirectional ?
+					-light->direction :
+					(light->origin - shading_input.world_position).Normalized() };
+				float cos_theta{ std::max(Vector3::Dot(shading_input.world_normal, light_dir), 0.f) };
+				ColorRgba radiance{ CalculateRadiance(light, shading_input.world_position) };
+				shading_input.light_direction = light_dir;
+				ColorRgba brdf{ material->Shade(shading_input, surface) };
+				accumulated_color += radiance * cos_theta * brdf;
+			}
+			return accumulated_color.ToSrgb();
+		}
 	}
 	}
 }
@@ -326,6 +350,19 @@ Vector3 gfx::SoftwareRasterizer::GetWorldPositionFromDepth(float depth, int px, 
 
 	//to world space
 	return inv_view.TransformPoint(view);
+}
+
+ColorRgba gfx::SoftwareRasterizer::CalculateRadiance(const Light* light, const Vector3& world_position)
+{
+	switch (light->type)
+	{
+	case LightType::kDirectional:
+		return light->color * light->intensity;
+	case LightType::kPoint:
+		return light->color * light->intensity / (light->origin - world_position).SqrMagnitude();
+	default:
+		return ColorRgba::Black();
+	}
 }
 
 template<typename T>
