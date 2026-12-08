@@ -88,7 +88,7 @@ void SoftwareRasterizer::Render()
 		for (uint32_t pixel_index{}; pixel_index < total_pixels; ++pixel_index)
 		{
 			const float depth = depth_buffer_[pixel_index];
-			BufferColor(surface_info, pixel_index, { depth, depth, depth });
+			BufferColor(surface_info, pixel_index, { depth });
 		}
 	}
 }
@@ -276,6 +276,8 @@ ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uin
 			return { shading_input.texture_coordinates.value().x, shading_input.texture_coordinates.value().y, 0 };
 		else
 			return ColorRgba::Black();
+	case VisualizationMode::kOcclusion:
+		return ColorRgba(surface.occlusion);
 	default:
 	{
 		if (dynamic_cast<UnlitMaterial*>(material))
@@ -296,6 +298,7 @@ ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uin
 				ColorRgba brdf{ material->Shade(shading_input, surface) };
 				accumulated_color += radiance * cos_theta * brdf;
 			}
+			accumulated_color *= surface.occlusion;
 			return accumulated_color.Tonemap(context_->debug_params.tone_map_operator).ToSrgb();
 		}
 	}
