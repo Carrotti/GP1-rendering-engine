@@ -36,7 +36,7 @@ namespace gfx
 		static bool NotInFrustum(const Vector4& ndc_position);
 
 		template<typename T>
-		static T InterpolateAttribute(const std::array<T, 3>& attributes, const Vector2& barycentric_coordinates, 
+		static T InterpolateAttribute(const std::array<T, 3>& attributes, const Vector2& barycentric_coordinates,
 			const std::optional<std::array<float, 3>>& depths = std::nullopt, float inv_interpolated_depth_w = 1.f);
 
 		void InterpolateAllAttributes(const Vertex& v0, const Vertex& v1, const Vertex& v2,
@@ -48,9 +48,17 @@ namespace gfx
 
 		std::vector<float> depth_buffer_{};
 		static constexpr float kClearDepth{ 0 };
+
+		static Vector3 GetWorldPositionFromDepth(float depth, int px, int py, uint32_t screen_width, uint32_t screen_height,
+			const Matrix& inv_projection, const Matrix& inv_view);
+
+
+		Matrix inv_view{};
+		Matrix inv_proj{};
+		Vector3 camera_pos{};
 	};
 
 
-	
+
 }
 #endif //SOFTWARE_RASTERIZER_HEADER

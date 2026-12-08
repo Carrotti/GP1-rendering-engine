@@ -47,8 +47,11 @@ void SoftwareRasterizer::Render()
 	const float aspect_ratio{ static_cast<float>(surface_info.width) / static_cast<float>(surface_info.height) };
 	const float FOV{ std::tan(active_scene->camera.GetFovAngle() * std::numbers::pi_v<float> / 360.f) };
 
-	Matrix view_matrix{ active_scene->camera.GetView() };
-	Matrix proj_matrix{ active_scene->camera.GetProjection(FOV, aspect_ratio) };
+	const Matrix view_matrix{ active_scene->camera.GetView() };
+	const Matrix proj_matrix{ active_scene->camera.GetProjection(FOV, aspect_ratio) };
+	inv_view = view_matrix.GetInverse();
+	inv_proj = proj_matrix.GetInverse();
+	camera_pos = active_scene->camera.GetPosition();
 
 	for (const auto& object : active_scene->objects)
 	{
@@ -114,19 +117,14 @@ void SoftwareRasterizer::Render()
 	}
 }
 
-void gfx::SoftwareRasterizer::NdcToScreen(Vector4& position, uint32_t width, uint32_t height)
-{
-	position.x = (position.x + 1.f) / 2.f * width; // [-1,1] -> [0,width]
-	position.y = (1.f - (position.y + 1.f) / 2.f) * height; // [-1,1] -> [0,height] mirrored
-}
-
 void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, const Vertex& v2,
-	[[maybe_unused]] uint32_t object_id, [[maybe_unused]] const Scene* scene, CullMode cull_mode)
+	uint32_t object_id, [[maybe_unused]] const Scene* scene, CullMode cull_mode)
 {
 
 	const uint32_t width{ context_->surface_info.width };
 	const uint32_t height{ context_->surface_info.height };
 
+	//bounding box
 	const uint32_t min_x{ static_cast<uint32_t>(std::clamp(std::min({v0.position.x, v1.position.x, v2.position.x}), 0.f, width - 1.f)) };
 	const uint32_t max_x{ static_cast<uint32_t>(std::clamp(std::max({v0.position.x, v1.position.x, v2.position.x}), 0.f, width - 1.f)) };
 	const uint32_t min_y{ static_cast<uint32_t>(std::clamp(std::min({v0.position.y, v1.position.y, v2.position.y}), 0.f, height - 1.f)) };
@@ -164,7 +162,14 @@ void SoftwareRasterizer::RasterizeTriangle(const Vertex& v0, const Vertex& v1, c
 						hit.barycentric_coordinates.value()) };
 				InterpolateAllAttributes(v0, v1, v2, hit, vertex_depths, inv_interpolated_depth_w, shading_input);
 
+				const Vector3 world_position{ GetWorldPositionFromDepth(1 / inv_interpolated_depth_w,px,py,width,height,inv_proj,inv_view) };
+				shading_input.world_position = world_position;
+				shading_input.view_direction = Vector3(camera_pos - world_position).Normalized();
 				ColorRgba final_color{ ShadeFragment(shading_input, object_id, scene) };
+				const Vector3& vd = shading_input.view_direction;
+				final_color = ColorRgba((vd.x + 1.f) * 0.5f, (vd.y + 1.f) * 0.5f, (vd.z + 1.f) * 0.5f);
+
+
 				context_->surface_info.pixel_buffer[px + py * width] = SDL_MapRGB(
 					context_->surface_info.pixel_format_details, nullptr,
 					uint8_t(final_color.r * 255),
@@ -191,8 +196,8 @@ bool SoftwareRasterizer::PointInTriangle(const Vertex& v0, const Vertex& v1, con
 	const float a0{ Vector2::Cross(e0, pixel - p0) };
 	const float a1{ Vector2::Cross(e1, pixel - p1) };
 	const float a2{ Vector2::Cross(e2, pixel - p2) };
-	if ((a0 > 0.f && a1 > 0.f && a2 > 0.f && area > 0.f) ||
-		(a0 < 0.f && a1 < 0.f && a2 < 0.f && area < 0.f))
+	if ((a0 >= 0.f && a1 >= 0.f && a2 >= 0.f && area > 0.f) ||
+		(a0 <= 0.f && a1 <= 0.f && a2 <= 0.f && area < 0.f))
 	{
 		const float w1{ a2 / area };
 		const float w2{ a0 / area };
@@ -243,23 +248,28 @@ void gfx::SoftwareRasterizer::InterpolateAllAttributes(const Vertex& v0, const V
 		hit_record.barycentric_coordinates.value(), vertex_depths, inv_interpolated_depth_w);
 
 	if (v0.color.has_value() && v1.color.has_value() && v2.color.has_value())
-		shading_input.color = InterpolateAttribute(std::array{ v0.color.value(),v1.color.value(),v2.color.value() },
+		shading_input.color = InterpolateAttribute(
+			std::array{ v0.color.value(),v1.color.value(),v2.color.value() },
 			hit_record.barycentric_coordinates.value(), vertex_depths, inv_interpolated_depth_w);
 
 	if (v0.texture_coordinates.has_value() && v1.texture_coordinates.has_value() && v2.texture_coordinates.has_value())
-		shading_input.texture_coordinates = InterpolateAttribute(std::array{ v0.texture_coordinates.value(),v1.texture_coordinates.value(),v2.texture_coordinates.value() },
+		shading_input.texture_coordinates = InterpolateAttribute(
+			std::array{ v0.texture_coordinates.value(),v1.texture_coordinates.value(),v2.texture_coordinates.value() },
 			hit_record.barycentric_coordinates.value(), vertex_depths, inv_interpolated_depth_w);
 
 	if (v0.normal.has_value() && v1.normal.has_value() && v2.normal.has_value())
-		shading_input.world_normal = InterpolateAttribute(std::array{ v0.normal.value(),v1.normal.value(),v2.normal.value() },
+		shading_input.world_normal = InterpolateAttribute(
+			std::array{ v0.normal.value(),v1.normal.value(),v2.normal.value() },
 			hit_record.barycentric_coordinates.value(), vertex_depths, inv_interpolated_depth_w).Normalized();
 
 	if (v0.tangent.has_value() && v1.tangent.has_value() && v2.tangent.has_value())
-		shading_input.world_tangent = InterpolateAttribute(std::array{ v0.tangent.value(),v1.tangent.value(),v2.tangent.value() },
+		shading_input.world_tangent = InterpolateAttribute(
+			std::array{ v0.tangent.value(),v1.tangent.value(),v2.tangent.value() },
 			hit_record.barycentric_coordinates.value(), vertex_depths, inv_interpolated_depth_w).Normalized();
 
 	if (v0.bitangent.has_value() && v1.bitangent.has_value() && v2.bitangent.has_value())
-		shading_input.world_bitangent = InterpolateAttribute(std::array{ v0.bitangent.value(),v1.bitangent.value(),v2.bitangent.value() },
+		shading_input.world_bitangent = InterpolateAttribute(
+			std::array{ v0.bitangent.value(),v1.bitangent.value(),v2.bitangent.value() },
 			hit_record.barycentric_coordinates.value(), vertex_depths, inv_interpolated_depth_w).Normalized();
 }
 
@@ -288,6 +298,34 @@ ColorRgba gfx::SoftwareRasterizer::ShadeFragment(ShadingInput shading_input, uin
 		return material->Shade(shading_input, surface).ToSrgb();
 	}
 	}
+}
+
+void gfx::SoftwareRasterizer::NdcToScreen(Vector4& position, uint32_t width, uint32_t height)
+{
+	position.x = (position.x + 1.f) / 2.f * width; // [-1,1] -> [0,width]
+	position.y = (1.f - (position.y + 1.f) / 2.f) * height; // [-1,1] -> [0,height] mirrored
+}
+
+Vector3 gfx::SoftwareRasterizer::GetWorldPositionFromDepth(float depth, int px, int py, uint32_t screen_width, uint32_t screen_height, const Matrix& inv_projection, const Matrix& inv_view)
+{
+	//initial values are screen space
+	
+	//normalize
+	const float n{ (px + 0.5f) / screen_width };
+	const float m{ (py + 0.5f) / screen_height };
+
+	//to ndc
+	const Vector4 ndc{
+		n * 2 - 1,
+		(1 - m) * 2 - 1,
+		depth, 1};
+
+	//to view space
+	Vector4 view{ inv_projection.TransformPoint(ndc) };
+	view /= view.w; //undo perspective divide
+
+	//to world space
+	return inv_view.TransformPoint(view);
 }
 
 template<typename T>
