@@ -80,8 +80,9 @@ void SoftwareRasterizer::Render()
 	{
 		for (uint32_t pixel_index{}; pixel_index < total_pixels; ++pixel_index)
 		{
+			const float exp{ 0.5f };
 			const float depth = depth_buffer_[pixel_index];
-			BufferColor(surface_info, pixel_index, { depth });
+			BufferColor(surface_info, pixel_index, { std::powf(depth, exp) });
 		}
 	}
 }
