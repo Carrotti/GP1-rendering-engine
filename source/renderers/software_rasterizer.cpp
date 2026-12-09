@@ -94,6 +94,8 @@ void gfx::SoftwareRasterizer::PerObjectFunction(const SceneObject& object, const
 			object.instance_transformation.value() :
 			Matrix{} };
 
+	const Primitive* prim{ active_scene->primitives_factory.Get(object.primitive_index) };
+	if (!prim || prim->type != PrimitiveType::kTriangleMesh) return;
 	//make copy of mesh and transform that
 	TriangleMesh mesh{ *active_scene->primitives_factory.GetAs<TriangleMesh>(object.primitive_index) };
 	TransformMesh(&mesh, world_matrix, view_matrix, proj_matrix);

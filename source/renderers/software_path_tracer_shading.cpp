@@ -77,7 +77,7 @@ ShadingInput SoftwarePathTracer::ConstructShadingInput(const RayHitRecord& hit) 
 			shading_input.texture_coordinates.emplace(t0.x * w + t1.x * u + t2.x * v, t0.y * w + t1.y * u + t2.y * v);
 		}
 
-		//shadow
+		//shadow origin
 		Vector3 tmpu{ shading_input.world_position - v0.position };
 		Vector3 tmpv{ shading_input.world_position - v1.position };
 		Vector3 tmpw{ shading_input.world_position - v2.position };
@@ -144,23 +144,23 @@ ColorRgba gfx::SoftwarePathTracer::DirectIllumination(const ShadingInput& shadin
 		Vector3 light_dir{ light->type == LightType::kDirectional ?
 			-light->direction :
 			(light->origin - input.shadow_origin) };
-		float light_dist{ light_dir.Normalize() };
-		input.light_direction = light_dir;
 
+		float light_dist{ light_dir.Normalize() };
+		const float cosine{ CalcCosine(surface.shading_normal, light_dir) };
+		if (cosine <= 0.f) continue;
+		
 		const Ray shadow_ray{
 			input.shadow_origin,
 			light_dir,
 			1e-3f,
 			light->type == LightType::kDirectional ? std::numeric_limits<float>::max() : light_dist
 		};
-
 		const ColorRgba shadow_transmittance{ ShadowTransmittance(shadow_ray, scene, hash_state) };
 		if (shadow_transmittance.Luminance() < 0.001f) continue;
-		const float cosine{ CalcCosine(surface.shading_normal, light_dir) };
-		if (cosine <= 0.f) continue;
+
+		input.light_direction = light_dir;
 		const ColorRgba radiance{ CalcRadiance(light, input) };
 		const ColorRgba brdf{ CalcBrdf(material, input, surface) };
-
 
 		result += shadow_transmittance * radiance * brdf * cosine;
 	}

@@ -237,6 +237,7 @@ namespace gfx
 		const bool culling_flag{ reverse_culling || ignore_record };
 
 		bool did_hit_anything{ false };
+		Ray search_ray{ ray };
 		for (int object_index{}; object_index < scene->objects.size(); ++object_index)
 		{
 			const SceneObject& object{ scene->objects[object_index] };
@@ -244,8 +245,8 @@ namespace gfx
 			if (prim == nullptr) continue;
 			const Ray& transformed_ray{
 				object.instance_transformation.has_value() ?
-				object.instance_transformation->TransformRay(ray) :
-				ray
+				object.instance_transformation->TransformRay(search_ray) :
+				search_ray
 			};
 
 			if (prim->bounding_box.has_value())
@@ -287,6 +288,7 @@ namespace gfx
 			{
 				closest_hit = candidate_closest_hit;
 				closest_hit.object_index = object_index;
+				search_ray.max = candidate_closest_hit.t;
 			}
 		}
 		return did_hit_anything;
