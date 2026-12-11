@@ -80,11 +80,14 @@ namespace gfx
 		ColorRgba attenuation_color{ ColorRgba::White() };
 		float attenuation_distance{ std::numeric_limits<float>::max() };
 		float thickness_factor{ 0.f };
+		ColorRgba emissive_factor{ ColorRgba::Black() };
+		float emissive_strength{ 1.f };
 		std::optional<uint32_t> albedo_color_texture{};
 		std::optional<uint32_t> metallic_roughness_texture{};
 		std::optional<uint32_t> normal_texture{};
 		std::optional<uint32_t> occlusion_texture{};
 		std::optional<uint32_t> thickness_texture{};
+		std::optional<uint32_t> emmissive_texture{};
 		AlphaCoverageParams alpha_params{};
 	};
 
@@ -277,6 +280,7 @@ namespace gfx
 			float roughness{ params_.roughness_factor };
 			float thickness{ params_.thickness_factor };
 			float occlusion{ 1.f };
+			ColorRgba emissive{ params_.emissive_factor * params_.emissive_strength };
 
 			if (input.texture_coordinates.has_value())
 			{
@@ -304,6 +308,13 @@ namespace gfx
 					const Texture* occlusion_texture{ textures.Get(params_.occlusion_texture.value()) };
 					occlusion *= occlusion_texture->Sample(input.texture_coordinates.value()).r;
 				}
+				if (params_.emmissive_texture.has_value())
+				{
+					const Texture* emmissive_texture{ textures.Get(params_.emmissive_texture.value()) };
+					ColorRgba tex_emissive{ emmissive_texture->Sample(input.texture_coordinates.value()) };
+					if (emmissive_texture->IsSrgb()) tex_emissive = tex_emissive.ToLinear();
+					emissive *= tex_emissive;
+				}
 			}
 
 			const float f0_dielectric{ std::powf((params_.ior - 1.f) / (params_.ior + 1.f), 2) };
@@ -316,6 +327,7 @@ namespace gfx
 			{
 				.albedo = albedo,
 				.f0 = f0,
+				.emissive = emissive,
 				.attenuation_color = params_.attenuation_color,
 				.shading_normal = normal,
 				.roughness = roughness,

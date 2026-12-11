@@ -89,6 +89,10 @@ ColorRgba SoftwarePathTracer::TracePath(const Ray& ray, const Scene* scene, uint
 				std::pow(medium.attenuation_color.b, exp));
 		}
 
+		// Emissive
+		accumulated_color += throughput * surface.emissive;
+
+		// Denoising AOVs
 		if (!aov_done)
 		{
 			const bool is_mirror_or_transmissive{ surface.transmission > 0.f ||

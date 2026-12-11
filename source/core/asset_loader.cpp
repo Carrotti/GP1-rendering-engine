@@ -36,12 +36,21 @@ uint32_t AssetLoader::CreateMaterial(Scene& scene, const aiMaterial* ai_material
 		ai_material->Get(AI_MATKEY_COLOR_DIFFUSE, base_color);
 	ai_material->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse_color);
 
+	// Emmisive
+	aiColor4D emissive_color(0.f, 0.f, 0.f, 1.f);
+	ai_material->Get(AI_MATKEY_COLOR_EMISSIVE, emissive_color);
+	float emissive_strength{ 1.f };
+	ai_material->Get(AI_MATKEY_EMISSIVE_INTENSITY, emissive_strength);
+	
+
 	// Get other data.
 	float metallic {0.f}, roughness {1.f};
 	ai_material->Get(AI_MATKEY_METALLIC_FACTOR, metallic);
 	ai_material->Get(AI_MATKEY_ROUGHNESS_FACTOR, roughness);
 
 	// Check if textures are provided.
+
+	bool has_emmissive_texture = ai_material->GetTextureCount(aiTextureType_EMISSIVE) > 0;
 	bool has_diffuse_texture = ai_material->GetTextureCount(aiTextureType_DIFFUSE) > 0;
 	bool has_normal_texture = ai_material->GetTextureCount(aiTextureType_NORMALS) > 0;
 	bool has_base_color_texture = ai_material->GetTextureCount(aiTextureType_BASE_COLOR) > 0;
@@ -51,13 +60,17 @@ uint32_t AssetLoader::CreateMaterial(Scene& scene, const aiMaterial* ai_material
 	aiString texture_path = {};
 
 	// --- PBR ---
-	if (metallic > 0.f || roughness < 1.f || has_base_color_texture || has_metallic_roughness_texture)
+	if (metallic > 0.f || roughness < 1.f || has_base_color_texture || has_metallic_roughness_texture || has_emmissive_texture)
 	{
 		PbrMaterialParams pbr_params{};
 		pbr_params.albedo_color_factor = { base_color.r, base_color.g, base_color.b, base_color.a };
 		pbr_params.metallic_factor = metallic;
 		pbr_params.roughness_factor = roughness;
-
+		pbr_params.emissive_factor = { emissive_color.r, emissive_color.g, emissive_color.b, emissive_color.a };
+		pbr_params.emissive_strength = emissive_strength;
+		// Emissive texture
+		if (has_emmissive_texture && ai_material->GetTexture(aiTextureType_EMISSIVE, 0, &texture_path) == AI_SUCCESS)
+			pbr_params.emmissive_texture = CreateTextureUnique(scene, (std::filesystem::path(model_directory) / texture_path.C_Str()).string(), true);
 		// Base color texture - with fallback (sRGB encoded).
 		if (has_base_color_texture && ai_material->GetTexture(aiTextureType_BASE_COLOR, 0, &texture_path) == AI_SUCCESS)
 			pbr_params.albedo_color_texture = CreateTextureUnique(scene, (std::filesystem::path(model_directory) / texture_path.C_Str()).string(), true);
