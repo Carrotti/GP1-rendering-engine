@@ -31,27 +31,29 @@ namespace gfx
 
 			// Light Setup
 			lights_factory.Create<Light>(Light{
-				.origin = {0.f, 5.f, -5.f},
+				.origin = { 0.f, 5.f, -5.f },
 				.color = ColorRgba::White(),
 				.intensity = 25.f,
 				.type = LightType::kPoint });
 
 			// Material Setup
 			const uint32_t mat_red{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.8f, 0.2f, 0.2f) }) };
-			const uint32_t mat_green{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.2f, 0.8f, 0.2f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.8f, 0.2f, 0.2f) }) };
+			//const uint32_t mat_green{ materials_factory.Create<LambertMaterial>(
+			//	LambertMaterialParams{.diffuse_color = ColorRgba(0.2f, 0.8f, 0.2f) }) };
 			const uint32_t mat_blue{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.2f, 0.2f, 0.8f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.2f, 0.2f, 0.8f) }) };
 			const uint32_t mat_white{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.7f, 0.7f, 0.7f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.7f, 0.7f, 0.7f) }) };
+			const uint32_t mat_emissive_green{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .emissive_factor = ColorRgba(0.f, 1.f, 0.f), .emissive_strength = 4.f }) };
 
 			// Spheres setup
 			const uint32_t s0{ primitives_factory.Create<Sphere>(Vector3(-3.f, 1.f, 0.f), 1.f) };
 			const uint32_t s1{ primitives_factory.Create<Sphere>(Vector3(0.f, 1.f, 0.f), 1.f) };
 			const uint32_t s2{ primitives_factory.Create<Sphere>(Vector3(3.f, 1.f, 0.f), 1.f) };
 			objects.push_back({ .primitive_index = s0, .material_index = mat_red });
-			objects.push_back({ .primitive_index = s1, .material_index = mat_green });
+			objects.push_back({ .primitive_index = s1, .material_index = mat_emissive_green });
 			objects.push_back({ .primitive_index = s2, .material_index = mat_blue });
 
 			// Floor plane setup
@@ -79,14 +81,14 @@ namespace gfx
 
 			// Light Setup
 			lights_factory.Create<Light>(Light{
-				.origin = {0.f, 5.f, -5.f},
+				.origin = { 0.f, 5.f, -5.f },
 				.color = ColorRgba::White(),
 				.intensity = 25.f,
 				.type = LightType::kPoint });
 
 			// Material Setup
 			const uint32_t mat_white{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.7f, 0.7f, 0.7f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.7f, 0.7f, 0.7f) }) };
 
 			// One sphere primitive, instanced 9 times
 			const uint32_t sphere{ primitives_factory.Create<Sphere>(Vector3(0.f, 0.f, 0.f), 1.f) };
@@ -122,20 +124,20 @@ namespace gfx
 
 			// Light Setup
 			lights_factory.Create<Light>(Light{
-				.origin = {0.f, 5.f, -5.f},
+				.origin = { 0.f, 5.f, -5.f },
 				.color = ColorRgba::White(),
 				.intensity = 25.f,
 				.type = LightType::kPoint });
 
 			// Material Setup
 			const uint32_t mat_red{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.8f, 0.2f, 0.2f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.8f, 0.2f, 0.2f) }) };
 			const uint32_t mat_green{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.2f, 0.8f, 0.2f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.2f, 0.8f, 0.2f) }) };
 			const uint32_t mat_blue{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.2f, 0.2f, 0.8f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.2f, 0.2f, 0.8f) }) };
 			const uint32_t mat_white{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.7f, 0.7f, 0.7f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.7f, 0.7f, 0.7f) }) };
 
 			// 3 triangles centered at origin, each with a different cull mode
 			tri0 = primitives_factory.Create<Triangle>(
@@ -174,10 +176,178 @@ namespace gfx
 		}
 	};
 
-	// -------------------------------------------------------------------------
-	// BunnyScene: Cornell box with a bunny mesh.
-	// -------------------------------------------------------------------------
+	struct MirrorScene final : public Scene
+	{
+
+		void Setup() override
+		{
+
+			// Camera setup
+			camera.SetPosition({ 0, 2.7f, -8.f });
+			camera.SetFovAngle(60.f);
+
+			//lights_factory.Create<Light>(Light{
+			//	.origin = { 0.f, 5.f, 0.f },
+			//	.color = ColorRgba::White(),
+			//	.intensity = 10.f,
+			//	.type = LightType::kPoint });
+			[[maybe_unused]] const uint32_t mat_emissive{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .emissive_factor = ColorRgba(0.8f, 0.8f, 0.8f), .emissive_strength = 3.0f }) };
+			[[maybe_unused]] const uint32_t mat_gold{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .albedo_color_factor = ColorRgba(1.f, 0.766f, 0.336f), .metallic_factor = 1.f, .roughness_factor = 0.2f, .ior = 1.5f }) };
+			[[maybe_unused]] const uint32_t mat_jade{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .albedo_color_factor = ColorRgba(0.54f, 0.89f, 0.63f), .metallic_factor = 0.f, .roughness_factor = 0.2f, .ior = 2.5f }) };
+			[[maybe_unused]] const uint32_t mat_transmissive_purple{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .albedo_color_factor = { 1.f, 1.f, 1.f }, .metallic_factor = 0.f, .roughness_factor = 0.f, .transmission_factor = 1.f, 
+				.ior = 1.5f, .attenuation_color = ColorRgba(0.5f, 0.2f, 0.5f), .attenuation_distance = .755f, .thickness_factor = 2.27f }) };
+			[[maybe_unused]] const uint32_t mat_ceramic{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .albedo_color_factor = ColorRgba(0.9f, 0.9f, 0.9f), .metallic_factor = 0.f, .roughness_factor = 0.5f, .ior = 1.5f }) };
+			[[maybe_unused]] const uint32_t mat_transmissive_glass{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .albedo_color_factor = { 1.f, 1.f, 1.f }, .metallic_factor = 0.f, .roughness_factor = 0.f, .transmission_factor = 1.f,
+				.ior = 1.5f, .attenuation_color = ColorRgba(0.8f, 0.9f, 1.f), .attenuation_distance = 2.5f, .thickness_factor = 2.27f }) };
+			[[maybe_unused]] const uint32_t mat_emissive_neon{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .emissive_factor = ColorRgba(0.8f, 0.2f, 0.8f), .emissive_strength = 1.0f }) };
+			//// Load bunny mesh
+			//AssetLoader loader{};
+			//loader.Load("resources/models/bunny/lowpoly_bunny.obj",
+			//	*this, false, mat_emissive_magenta, false);
+			//objects.at(0).instance_transformation =
+			//	Matrix::CreateRotationY(static_cast<float>(std::numbers::pi)) * Matrix::CreateScale(2.f, 2.f, 2.f);
+
+			// Load DragonAttenuation glTF
+			AssetLoader loader{};
+			loader.Load("resources/models/dragon_attenuation/glTF/DragonAttenuation.gltf",
+				*this, false, mat_transmissive_glass,
+				true, true);
+			std::erase_if(objects, [](const SceneObject& obj) { return obj.primitive_index == 0; });
+			loader.Load("resources/models/dragon_attenuation/glTF/DragonAttenuation.gltf",
+				*this, false, mat_emissive_neon,
+				true, true);
+			std::erase_if(objects, [](const SceneObject& obj) { return obj.primitive_index == 2; });
+			loader.Load("resources/models/dragon_attenuation/glTF/DragonAttenuation.gltf",
+				*this, false, mat_ceramic,
+				true, true);
+			std::erase_if(objects, [](const SceneObject& obj) { return obj.primitive_index == 4; });
+
+			//remove the first object (the light source) from the scene, we only want the dragon
+			objects.at(0).instance_transformation =
+				Matrix::CreateScale(2.f, 2.f, 2.f) * Matrix::CreateRotationY(0.7f) * Matrix::CreateTranslation({ -1.5f, 1.35f, 0.f });
+			objects.at(1).instance_transformation =
+				Matrix::CreateScale(1.5f, 1.5f, 1.5f) * Matrix::CreateRotationY(0.7f) * Matrix::CreateTranslation({ 0.6f, 1.05f, -1.f });
+			objects.at(2).instance_transformation =
+				Matrix::CreateScale(1.f, 1.f, 1.f) * Matrix::CreateRotationY(0.7f) * Matrix::CreateTranslation({ 2.f, .65f, -2.f });
+
+			[[maybe_unused]]
+			const uint32_t mat_wall_red{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .albedo_color_factor = ColorRgba(0.7f, 0.2f, 0.2f), .metallic_factor = 0.f, .roughness_factor = 0.05f, .ior = 1.f }) };
+			[[maybe_unused]]
+			const uint32_t mat_wall_blue{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .albedo_color_factor = ColorRgba(0.2f, 0.2f, 0.7f), .metallic_factor = 0.f, .roughness_factor = 0.05f, .ior = 1.f }) };
+			[[maybe_unused]]
+			const uint32_t mat_wall_green{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .albedo_color_factor = ColorRgba(0.2f, 0.7f, 0.2f), .metallic_factor = 0.f, .roughness_factor = 0.05f, .ior = 1.f }) };
+			[[maybe_unused]]
+			const uint32_t mat_white{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .albedo_color_factor = ColorRgba(0.9f, 0.9f, 0.9f), .metallic_factor = 0.f, .roughness_factor = 0.05f, .ior = 1.f }) };
+			// Cornell box walls (bounded, single-sided)
+			constexpr bool ds{ false };
+			const Vector2 fb_ext{ 5.f, 5.f };
+			const Vector2 wall_ext{ 5.f, 5.f };
+			const Vector2 back_ext{ 5.f, 5.f };
+			const uint32_t p_floor = primitives_factory.Create<Plane>(
+				Vector3(0.f, 0.f, 0.f), Vector3(0.f, 1.f, 0.f), ds, fb_ext);
+			const uint32_t p_ceiling = primitives_factory.Create<Plane>(
+				Vector3(0.f, 7.f, 0.f), Vector3(0.f, -1.f, 0.f), ds, fb_ext);
+			const uint32_t p_back = primitives_factory.Create<Plane>(
+				Vector3(0.f, 5.f, 5.f), Vector3(0.f, 0.f, -1.f), ds, back_ext);
+			const uint32_t p_left = primitives_factory.Create<Plane>(
+				Vector3(-5.f, 5.f, 0.f), Vector3(1.f, 0.f, 0.f), ds, wall_ext);
+			const uint32_t p_right = primitives_factory.Create<Plane>(
+				Vector3(5.f, 5.f, 0.f), Vector3(-1.f, 0.f, 0.f), ds, wall_ext);
+			const uint32_t p_front = primitives_factory.Create<Plane>(
+				Vector3(0.f, 5.f, -5.f), Vector3(0.f, 0.f, 1.f), ds, back_ext);
+			const uint32_t light_plane = primitives_factory.Create<Plane>(
+				Vector3(0.f, 6.9f, 0.f), Vector3(0.f, -1.f, 0.f), ds, Vector2(1.5f, 1.5f));
+
+			objects.push_back({ .primitive_index = p_floor, .material_index = mat_white });
+			objects.push_back({ .primitive_index = p_ceiling, .material_index = mat_white });
+			objects.push_back({ .primitive_index = p_back, .material_index = mat_wall_blue });
+			objects.push_back({ .primitive_index = p_left, .material_index = mat_wall_green });
+			objects.push_back({ .primitive_index = p_right, .material_index = mat_wall_red });
+			objects.push_back({ .primitive_index = p_front, .material_index = mat_wall_green });
+			objects.push_back({ .primitive_index = light_plane, .material_index = mat_emissive });
+		}
+	};
+
 	struct BunnyScene final : public Scene
+	{
+		float light_time{ 0.f };
+		uint32_t light_index{ 0 };
+		bool rotating_lights{ true };
+
+		void Setup() override
+		{
+			// Camera setup
+			camera.SetPosition({ 0, 5, -10.f });
+			camera.SetFovAngle(55.f);
+
+			//// Light setup
+			//light_index = lights_factory.Create<Light>(Light{
+			//	.origin = { 0.f, 4.f, 5.f },
+			//	.color = ColorRgba::White(),
+			//	.intensity = 50.f,
+			//	.type = LightType::kPoint });
+
+			// Material setup
+			const uint32_t mat_white{ materials_factory.Create<LambertMaterial>(
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.7f, 0.7f, 0.7f) }) };
+			const uint32_t mat_red{ materials_factory.Create<LambertMaterial>(
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.75f, 0.15f, 0.15f) }) };
+			const uint32_t mat_green{ materials_factory.Create<LambertMaterial>(
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.15f, 0.75f, 0.15f) }) };
+			const uint32_t mat_emissive_blue{ materials_factory.Create<PbrMaterial>(
+				PbrMaterialParams{ .emissive_factor = ColorRgba(0.1f, 0.1f, 0.9f), .emissive_strength = 5.0f }) };
+
+			// Load bunny mesh
+			AssetLoader loader{};
+			loader.Load("resources/models/bunny/lowpoly_bunny.obj",
+				*this, false, mat_emissive_blue, false);
+			objects.at(0).instance_transformation =
+				Matrix::CreateRotationY(static_cast<float>(std::numbers::pi)) * Matrix::CreateScale(2.f, 2.f, 2.f);
+
+			// Cornell box walls (bounded, single-sided)
+			constexpr bool ds{ false };
+			const Vector2 fb_ext{ 5.f, 5.f };
+			const Vector2 wall_ext{ 5.f, 5.f };
+			const Vector2 back_ext{ 5.f, 5.f };
+			const uint32_t p_floor = primitives_factory.Create<Plane>(
+				Vector3(0.f, 0.f, 0.f), Vector3(0.f, 1.f, 0.f), ds, fb_ext);
+			const uint32_t p_ceiling = primitives_factory.Create<Plane>(
+				Vector3(0.f, 10.f, 0.f), Vector3(0.f, -1.f, 0.f), ds, fb_ext);
+			const uint32_t p_back = primitives_factory.Create<Plane>(
+				Vector3(0.f, 5.f, 5.f), Vector3(0.f, 0.f, -1.f), ds, back_ext);
+			const uint32_t p_left = primitives_factory.Create<Plane>(
+				Vector3(-5.f, 5.f, 0.f), Vector3(1.f, 0.f, 0.f), ds, wall_ext);
+			const uint32_t p_right = primitives_factory.Create<Plane>(
+				Vector3(5.f, 5.f, 0.f), Vector3(-1.f, 0.f, 0.f), ds, wall_ext);
+			const uint32_t p_front = primitives_factory.Create<Plane>(
+				Vector3(0.f, 5.f, -5.f), Vector3(0.f, 0.f, 1.f), ds, back_ext);
+
+			objects.push_back({ .primitive_index = p_floor, .material_index = mat_white });
+			objects.push_back({ .primitive_index = p_ceiling, .material_index = mat_white });
+			objects.push_back({ .primitive_index = p_back, .material_index = mat_white });
+			objects.push_back({ .primitive_index = p_left, .material_index = mat_red });
+			objects.push_back({ .primitive_index = p_right, .material_index = mat_green });
+			objects.push_back({ .primitive_index = p_front, .material_index = mat_white });
+
+		}
+
+	};
+
+	// -------------------------------------------------------------------------
+	// QuadBunnyScene: Cornell box with a bunny mesh.
+	// -------------------------------------------------------------------------
+	struct QuadBunnyScene final : public Scene
 	{
 		float light_time{ 0.f };
 		uint32_t light_index{ 0 };
@@ -203,34 +373,34 @@ namespace gfx
 
 			// Light setup
 			light_index = lights_factory.Create<Light>(Light{
-				.origin = {0.f, 5.f, 0.f},
+				.origin = { 0.f, 5.f, 0.f },
 				.color = ColorRgba::White(),
 				.intensity = 30.f,
 				.type = LightType::kPoint });
 
 			// Material setup
 			const uint32_t mat_white{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.7f, 0.7f, 0.7f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.7f, 0.7f, 0.7f) }) };
 			const uint32_t mat_red{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.75f, 0.15f, 0.15f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.75f, 0.15f, 0.15f) }) };
 			const uint32_t mat_green{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.15f, 0.75f, 0.15f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.15f, 0.75f, 0.15f) }) };
 			const uint32_t tra_blue{ materials_factory.Create<PbrMaterial>(
 				PbrMaterialParams{
-					.transmission_factor{0.3f},
-					.attenuation_color{0.2f,0.2f,0.7f},
-					.attenuation_distance{3.f}}) };
+					.transmission_factor{ 0.3f },
+					.attenuation_color{ 0.2f,0.2f,0.7f },
+					.attenuation_distance{ 3.f } }) };
 			const uint32_t shiny{ materials_factory.Create<PbrMaterial>(
 				PbrMaterialParams{
-					.albedo_color_factor{0.7f,0.4f,0.3f},
-					.metallic_factor{0.5f},
-					.roughness_factor{0.4f},
+					.albedo_color_factor{ 0.7f,0.4f,0.3f },
+					.metallic_factor{ 0.5f },
+					.roughness_factor{ 0.4f },
 				}) };
 			const uint32_t mirror{ materials_factory.Create<PbrMaterial>(
 				PbrMaterialParams{
-					.albedo_color_factor{0.9f,0.9f,1},
-					.metallic_factor{1},
-					.roughness_factor{0.1f},
+					.albedo_color_factor{ 0.9f,0.9f,1 },
+					.metallic_factor{ 1 },
+					.roughness_factor{ 0.1f },
 				}) };
 
 			// Load bunny mesh
@@ -238,7 +408,7 @@ namespace gfx
 			loader.Load("resources/models/bunny/lowpoly_bunny.obj",
 				*this, false, tra_blue, false);
 			objects.at(0).instance_transformation =
-				Matrix::CreateScale(1.5f,1.5f,1.5f) *
+				Matrix::CreateScale(1.5f, 1.5f, 1.5f) *
 				Matrix::CreateRotationY(std::numbers::pi_v<float> *0.5f) *
 				Matrix::CreateTranslation(2.f, 0, 2.f);
 
@@ -403,29 +573,29 @@ namespace gfx
 			camera.SetFovAngle(45.f);
 
 			// Light setup
-			lights_factory.Create<Light>(Light{
-				.origin = {0.f, 9.5f, 5.f},
-				.color = ColorRgba::White(),
-				.intensity = 50.f,
-				.type = LightType::kPoint });
+			//lights_factory.Create<Light>(Light{
+			//	.origin = { 0.f, 9.5f, 5.f },
+			//	.color = ColorRgba::White(),
+			//	.intensity = 50.f,
+			//	.type = LightType::kPoint });
 
 			// Lambert material setup
 			const uint32_t mat_white{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.7f, 0.7f, 0.7f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.7f, 0.7f, 0.7f) }) };
 			const uint32_t mat_red{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.75f, 0.15f, 0.15f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.75f, 0.15f, 0.15f) }) };
 			const uint32_t mat_green{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba(0.15f, 0.75f, 0.15f) }) };
+				LambertMaterialParams{ .diffuse_color = ColorRgba(0.15f, 0.75f, 0.15f) }) };
 
 			// PBR material setup
 			const uint32_t mat_chrome{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = {0.95f, 0.93f, 0.88f},
+				PbrMaterialParams{ .albedo_color_factor = { 0.95f, 0.93f, 0.88f },
 					.metallic_factor = 1.f, .roughness_factor = 0.05f }) };
 			const uint32_t mat_rough_plastic{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = {0.8f, 0.2f, 0.2f},
-					.metallic_factor = 0.f, .roughness_factor = 0.6f }) };
+				PbrMaterialParams{ .albedo_color_factor = { 0.8f, 0.2f, 0.2f },
+					.metallic_factor = 0.f, .roughness_factor = 0.6f, .emissive_factor = { 0.8f, 0.2f, 0.2f }, .emissive_strength = 5.0f }) };
 			const uint32_t mat_gold{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = {1.f, 0.782f, 0.344f},
+				PbrMaterialParams{ .albedo_color_factor = { 1.f, 0.782f, 0.344f },
 					.metallic_factor = 1.f, .roughness_factor = 0.35f }) };
 
 			// 3 PBR spheres
@@ -478,8 +648,8 @@ namespace gfx
 
 			// Light setup
 			lights_factory.Create<Light>(Light{
-				.origin = {0.f, 8.f, -2.f},
-				.color = {1.f, 0.95f, 0.85f},
+				.origin = { 0.f, 8.f, -2.f },
+				.color = { 1.f, 0.95f, 0.85f },
 				.intensity = 25.f,
 				.type = LightType::kPoint });
 
@@ -488,31 +658,31 @@ namespace gfx
 			// travelled inside, so rays through the centre come out teal and rays grazing
 			// the rim stay almost clear. attenuation_distance = one radius.
 			const uint32_t mat_glass{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = {1.f, 1.f, 1.f},
+				PbrMaterialParams{ .albedo_color_factor = { 1.f, 1.f, 1.f },
 					.metallic_factor = 0.f, .roughness_factor = 0.f,
 					.transmission_factor = 1.f, .ior = 1.5f,
-					.attenuation_color = {0.25f, 0.85f, 0.75f},
+					.attenuation_color = { 0.25f, 0.85f, 0.75f },
 					.attenuation_distance = 0.8f }) };
 			const uint32_t mat_rough_plastic{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = {0.8f, 0.2f, 0.15f},
+				PbrMaterialParams{ .albedo_color_factor = { 0.8f, 0.2f, 0.15f },
 					.metallic_factor = 0.f, .roughness_factor = 0.6f }) };
 			const uint32_t mat_polished_metal{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = {0.95f, 0.93f, 0.88f},
+				PbrMaterialParams{ .albedo_color_factor = { 0.95f, 0.93f, 0.88f },
 					.metallic_factor = 1.f, .roughness_factor = 0.05f }) };
 			const uint32_t mat_rough_metal{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = {1.f, 0.782f, 0.344f},
+				PbrMaterialParams{ .albedo_color_factor = { 1.f, 0.782f, 0.344f },
 					.metallic_factor = 1.f, .roughness_factor = 0.35f }) };
 			const uint32_t mat_polished_plastic{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = {0.15f, 0.35f, 0.75f},
+				PbrMaterialParams{ .albedo_color_factor = { 0.15f, 0.35f, 0.75f },
 					.metallic_factor = 0.f, .roughness_factor = 0.05f,
 					.ior = 1.5f }) };
 			const uint32_t mat_bg_sphere{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = {0.9f, 0.9f, 0.1f},
+				PbrMaterialParams{ .albedo_color_factor = { 0.9f, 0.9f, 0.1f },
 					.metallic_factor = 0.f, .roughness_factor = 0.5f }) };
 
 			// Ground plane (neutral gray PBR)
 			const uint32_t mat_ground{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = {0.5f, 0.5f, 0.5f},
+				PbrMaterialParams{ .albedo_color_factor = { 0.5f, 0.5f, 0.5f },
 					.metallic_factor = 0.f, .roughness_factor = 1.0f }) };
 			const uint32_t ground{ primitives_factory.Create<Plane>(
 				Vector3(0.f, 0.f, 2.f), Vector3(0.f, 1.f, 0.f),
@@ -724,7 +894,7 @@ namespace gfx
 
 			// Left: pure Lambert (should vanish completely)
 			const uint32_t mat_lambert{ materials_factory.Create<LambertMaterial>(
-				LambertMaterialParams{.diffuse_color = ColorRgba::White(),
+				LambertMaterialParams{ .diffuse_color = ColorRgba::White(),
 					.diffuse_reflectance = 1.f }) };
 			const uint32_t sphere_l{ primitives_factory.Create<Sphere>(
 				Vector3(-2.5f, 0.f, 0.f), 1.f) };
@@ -732,7 +902,7 @@ namespace gfx
 
 			// Center: PBR dielectric, fully rough (mostly diffuse path)
 			const uint32_t mat_pbr_rough{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = ColorRgba::White(),
+				PbrMaterialParams{ .albedo_color_factor = ColorRgba::White(),
 					.metallic_factor = 0.f, .roughness_factor = 1.f }) };
 			const uint32_t sphere_c{ primitives_factory.Create<Sphere>(
 				Vector3(0.f, 0.f, 0.f), 1.f) };
@@ -740,7 +910,7 @@ namespace gfx
 
 			// Right: PBR metallic, very smooth (pure specular mirror)
 			const uint32_t mat_pbr_smooth{ materials_factory.Create<PbrMaterial>(
-				PbrMaterialParams{.albedo_color_factor = ColorRgba::White(),
+				PbrMaterialParams{ .albedo_color_factor = ColorRgba::White(),
 					.metallic_factor = 1.f, .roughness_factor = 0.05f }) };
 			const uint32_t sphere_r{ primitives_factory.Create<Sphere>(
 				Vector3(2.5f, 0.f, 0.f), 1.f) };
@@ -760,15 +930,15 @@ namespace gfx
 		void Setup() override
 		{
 			const uint32_t mat_unlit{ materials_factory.Create<UnlitMaterial>(
-				UnlitMaterialParams{.color = ColorRgba::White() }) };
+				UnlitMaterialParams{ .color = ColorRgba::White() }) };
 
 			const std::vector<Vertex> vertices
 			{
-				{.position = Vector4(0.f, .5f, 1.f, 1.f),
+				{ .position = Vector4(0.f, .5f, 1.f, 1.f),
 					.color = Vector3(1.f, 0.f, 0.f) },
-				{.position = Vector4(.5f, -.5f, 1.f, 1.f),
+				{ .position = Vector4(.5f, -.5f, 1.f, 1.f),
 					.color = Vector3(0.f, 1.f, 0.f) },
-				{.position = Vector4(-.5f, -.5f, 1.f, 1.f),
+				{ .position = Vector4(-.5f, -.5f, 1.f, 1.f),
 					.color = Vector3(0.f, 0.f, 1.f) }
 			};
 			const std::vector<uint32_t> indices{ 0, 1, 2 };
@@ -789,13 +959,13 @@ namespace gfx
 			camera.SetFovAngle(60.f);
 
 			const uint32_t mat_unlit{ materials_factory.Create<UnlitMaterial>(
-				UnlitMaterialParams{.color = ColorRgba::White() }) };
+				UnlitMaterialParams{ .color = ColorRgba::White() }) };
 
 			const std::vector<Vertex> vertices
 			{
-				{.position = Vector4(0.f, 2.f, 0.f, 1.f) },
-				{.position = Vector4(1.f, 0.f, 0.f, 1.f) },
-				{.position = Vector4(-1.f, 0.f, 0.f, 1.f) }
+				{ .position = Vector4(0.f, 2.f, 0.f, 1.f) },
+				{ .position = Vector4(1.f, 0.f, 0.f, 1.f) },
+				{ .position = Vector4(-1.f, 0.f, 0.f, 1.f) }
 			};
 			const std::vector<uint32_t> indices{ 0, 1, 2 };
 			const uint32_t tri{ primitives_factory.Create<TriangleMesh>(
@@ -815,31 +985,31 @@ namespace gfx
 			camera.SetFovAngle(60.f);
 
 			const uint32_t mat_unlit{ materials_factory.Create<UnlitMaterial>(
-				UnlitMaterialParams{.color = ColorRgba::White() }) };
+				UnlitMaterialParams{ .color = ColorRgba::White() }) };
 
 			// Front triangle (red): smaller, closer.
 			const std::vector<Vertex> vertices_0
 			{
-				{.position = Vector4(0.f, 2.f, 0.f, 1.f),
+				{ .position = Vector4(0.f, 2.f, 0.f, 1.f),
 					.color = Vector3(1.f, 0.f, 0.f),
 					.texture_coordinates = Vector2(0.5f, 0.f) },
-				{.position = Vector4(1.5f, -1.f, 0.f, 1.f),
+				{ .position = Vector4(1.5f, -1.f, 0.f, 1.f),
 					.color = Vector3(1.f, 0.f, 0.f),
 					.texture_coordinates = Vector2(1.f, 1.f) },
-				{.position = Vector4(-1.5f, -1.f, 0.f, 1.f),
+				{ .position = Vector4(-1.5f, -1.f, 0.f, 1.f),
 					.color = Vector3(1.f, 0.f, 0.f),
 					.texture_coordinates = Vector2(0.f, 1.f) }
 			};
 			// Back triangle (RGB gradient): larger, behind.
 			const std::vector<Vertex> vertices_1
 			{
-				{.position = Vector4(0.f, 4.f, 2.f, 1.f),
+				{ .position = Vector4(0.f, 4.f, 2.f, 1.f),
 					.color = Vector3(1.f, 0.f, 0.f),
 					.texture_coordinates = Vector2(0.5f, 0.f) },
-				{.position = Vector4(3.f, -2.f, 2.f, 1.f),
+				{ .position = Vector4(3.f, -2.f, 2.f, 1.f),
 					.color = Vector3(0.f, 1.f, 0.f),
 					.texture_coordinates = Vector2(1.f, 1.f) },
-				{.position = Vector4(-3.f, -2.f, 2.f, 1.f),
+				{ .position = Vector4(-3.f, -2.f, 2.f, 1.f),
 					.color = Vector3(0.f, 0.f, 1.f),
 					.texture_coordinates = Vector2(0.f, 1.f) }
 			};
@@ -891,15 +1061,15 @@ namespace gfx
 			// 6---7---8
 			const std::vector<Vertex> vertices
 			{
-				{.position = Vector4(-2.f,  2.f, 0.f, 1.f), .texture_coordinates = Vector2(0.f, 0.f) },
-				{.position = Vector4(0.f,  2.f, 0.f, 1.f), .texture_coordinates = Vector2(0.5f, 0.f) },
-				{.position = Vector4(2.f,  2.f, 0.f, 1.f), .texture_coordinates = Vector2(1.f, 0.f) },
-				{.position = Vector4(-2.f,  0.f, 0.f, 1.f), .texture_coordinates = Vector2(0.f, 0.5f) },
-				{.position = Vector4(0.f,  0.f, 0.f, 1.f), .texture_coordinates = Vector2(0.5f, 0.5f) },
-				{.position = Vector4(2.f,  0.f, 0.f, 1.f), .texture_coordinates = Vector2(1.f, 0.5f) },
-				{.position = Vector4(-2.f, -2.f, 0.f, 1.f), .texture_coordinates = Vector2(0.f, 1.f) },
-				{.position = Vector4(0.f, -2.f, 0.f, 1.f), .texture_coordinates = Vector2(0.5f, 1.f) },
-				{.position = Vector4(2.f, -2.f, 0.f, 1.f), .texture_coordinates = Vector2(1.f, 1.f) }
+				{ .position = Vector4(-2.f,  2.f, 0.f, 1.f), .texture_coordinates = Vector2(0.f, 0.f) },
+				{ .position = Vector4(0.f,  2.f, 0.f, 1.f), .texture_coordinates = Vector2(0.5f, 0.f) },
+				{ .position = Vector4(2.f,  2.f, 0.f, 1.f), .texture_coordinates = Vector2(1.f, 0.f) },
+				{ .position = Vector4(-2.f,  0.f, 0.f, 1.f), .texture_coordinates = Vector2(0.f, 0.5f) },
+				{ .position = Vector4(0.f,  0.f, 0.f, 1.f), .texture_coordinates = Vector2(0.5f, 0.5f) },
+				{ .position = Vector4(2.f,  0.f, 0.f, 1.f), .texture_coordinates = Vector2(1.f, 0.5f) },
+				{ .position = Vector4(-2.f, -2.f, 0.f, 1.f), .texture_coordinates = Vector2(0.f, 1.f) },
+				{ .position = Vector4(0.f, -2.f, 0.f, 1.f), .texture_coordinates = Vector2(0.5f, 1.f) },
+				{ .position = Vector4(2.f, -2.f, 0.f, 1.f), .texture_coordinates = Vector2(1.f, 1.f) }
 			};
 
 			// Left: Triangle list — each 3 indices form one independent triangle.

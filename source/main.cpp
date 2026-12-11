@@ -4,8 +4,8 @@
 //  Copyright (c) 2026 Matthieu Delaere. All rights reserved.
 //==============================================================
 //--- Renderer Selection ---
-//#define SOFTWARE_PATH_TRACER
-#define SOFTWARE_RASTERIZER
+#define SOFTWARE_PATH_TRACER
+//#define SOFTWARE_RASTERIZER
 //#define HARDWARE_RASTERIZER
 
 //--- Defines ---
@@ -170,7 +170,7 @@ namespace
 int main(int, char**)
 {
 	// Specify settings.
-#define _LOW_RES_RENDER
+//#define _LOW_RES_RENDER
 #define _FULL_HD_RENDER
 #define _2K_RENDER
 #if defined(_LOW_RES_RENDER)
@@ -253,19 +253,21 @@ int main(int, char**)
 
 	// Create scenes based on active renderer.
 #if defined(SOFTWARE_PATH_TRACER)
-	context.scene_manager->CreateScene<TriangleScene>();
-	context.scene_manager->CreateScene<AlphaBlendModeTestScene>();
-	context.scene_manager->CreateScene<DragonAttenuationScene>();
-	context.scene_manager->CreateScene<DamagedHelmetScene>();
-	context.scene_manager->CreateScene<PathTraceScene>();
-	context.scene_manager->CreateScene<ChessScene>();
-	context.scene_manager->CreateScene<WhiteFurnaceScene>();
-	context.scene_manager->CreateScene<CornellBoxScene>();
+	context.scene_manager->CreateScene<MirrorScene>();
 	context.scene_manager->CreateScene<BunnyScene>();
-	context.scene_manager->CreateScene<InstanceScene>();
-	context.scene_manager->CreateScene<BasicScene>();
-	context.scene_manager->CreateScene<RoninScene>();
-	context.scene_manager->CreateScene<MakarovScene>();
+	//context.scene_manager->CreateScene<TriangleScene>();
+	//context.scene_manager->CreateScene<AlphaBlendModeTestScene>();
+	//context.scene_manager->CreateScene<DragonAttenuationScene>();
+	//context.scene_manager->CreateScene<DamagedHelmetScene>();
+	//context.scene_manager->CreateScene<PathTraceScene>();
+	//context.scene_manager->CreateScene<ChessScene>();
+	//context.scene_manager->CreateScene<WhiteFurnaceScene>();
+	//context.scene_manager->CreateScene<CornellBoxScene>();
+	//context.scene_manager->CreateScene<QuadBunnyScene>();
+	//context.scene_manager->CreateScene<InstanceScene>();
+	//context.scene_manager->CreateScene<BasicScene>();
+	//context.scene_manager->CreateScene<RoninScene>();
+	//context.scene_manager->CreateScene<MakarovScene>();
 #elif defined(SOFTWARE_RASTERIZER)
 	context.scene_manager->CreateScene<AlphaBlendModeTestScene>();
 	context.scene_manager->CreateScene<DamagedHelmetScene>();
@@ -432,3 +434,4 @@ int main(int, char**)
 	SDL_Quit();
 	return 0;
 }
+
