@@ -289,6 +289,7 @@ int main(int, char**)
 	context.scene_manager->CreateScene<WorldTriangleScene>();
 	context.scene_manager->CreateScene<NdcTriangleScene>();
 #elif defined(HARDWARE_RASTERIZER)
+	context.scene_manager->CreateScene<NdcTriangleScene>();
 #endif
 
 //MY EDIT

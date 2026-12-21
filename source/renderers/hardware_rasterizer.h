@@ -16,9 +16,24 @@
 #include <string>
 #include <fstream>
 #include <sstream>
+#include <unordered_map>
+#include <vector>
 
 namespace gfx
 {
+	struct GpuMesh final
+	{
+		GLuint vao{ 0 };
+		GLuint vbo{ 0 };
+		GLuint ibo{ 0 };
+		GLsizei index_count{ 0 };
+	};
+
+	struct GpuVertex final
+	{
+		float position[3];
+	};
+
 	//--- Hardware Rasterizer ---
 	class HardwareRasterizer final : public Renderer
 	{
@@ -45,6 +60,12 @@ namespace gfx
 		GLuint CompileShader(GLenum type, const std::string& source);
 		GLuint CreateShaderProgram(const std::string& vertex_source, const std::string& fragment_source);
 		static std::string LoadShaderFile(const std::string& path);
+		std::unordered_map<uint32_t, GpuMesh> mesh_cache_;
+		const Scene* cached_scene_{ nullptr };
+		GpuMesh UploadMesh(const TriangleMesh* mesh);
+		void DrawObject(const SceneObject& object, const Scene* scene);
+		void UploadSceneToGpu(const Scene* scene);
+		void ReleaseGpuResources();
 	};
 }
 #endif //HARDWARE_RASTERIZER_HEADER
