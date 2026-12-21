@@ -90,10 +90,24 @@ HardwareRasterizer::HardwareRasterizer(Context* const context)
 			"GL errors will be silent");
 	}
 #endif
+
+	const std::string vert_source{ LoadShaderFile("resources/shaders/scene.vert") };
+	const std::string frag_source{ LoadShaderFile("resources/shaders/scene.frag") };
+	if (vert_source.empty() || frag_source.empty())
+	{
+		context_->logger->LogCritical("[HW Rasterizer] Failed to load shader files!");
+		return;
+	}
+	shader_program_ = CreateShaderProgram(vert_source, frag_source);
+	if (!shader_program_) return;
+
 }
 
 HardwareRasterizer::~HardwareRasterizer()
 {
+	if (shader_program_)
+		glDeleteProgram(shader_program_);
+	
 	gladLoaderUnloadGL();
 	DestroyGLContext();
 }
@@ -110,6 +124,15 @@ void HardwareRasterizer::Render()
 
 	glClearColor(0.19f, 0.21f, 0.26f, 1.0f);
 	glClear(GL_COLOR_BUFFER_BIT);
+
+	if (!shader_program_)
+	{
+		SwapBuffers();
+		return;
+	}
+	glUseProgram(shader_program_);
+	glDrawArrays(GL_TRIANGLES, 0, 3);
+	glUseProgram(0);
 	SwapBuffers();
 }
 
@@ -147,4 +170,68 @@ void gfx::HardwareRasterizer::DestroyGLContext()
 void gfx::HardwareRasterizer::SwapBuffers()
 {
 	SDL_GL_SwapWindow(context_->surface_info.sdl_window);
+}
+
+GLuint gfx::HardwareRasterizer::CompileShader(GLenum type, const std::string& source)
+{
+	assert(context_ && "Context not available!");
+	const GLuint shader{ glCreateShader(type) };
+	const char* src{ source.c_str() };
+	glShaderSource(shader, 1, &src, nullptr);
+	glCompileShader(shader);
+
+	//error check
+	GLint success{ 0 };
+	glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
+	if (!success)
+	{
+		char info_log[512];
+		glGetShaderInfoLog(shader, 512, nullptr, info_log);
+		context_->logger->LogError("[HW Rasterizer] Shader compilation failed:\n{}", info_log);
+		glDeleteShader(shader);
+		return 0;
+	}
+	return shader;
+}
+
+GLuint gfx::HardwareRasterizer::CreateShaderProgram(const std::string& vertex_source, const std::string& fragment_source)
+{
+	assert(context_ && "Context not available!");
+	const GLuint vert{ CompileShader(GL_VERTEX_SHADER, vertex_source) };
+	const GLuint frag{ CompileShader(GL_FRAGMENT_SHADER, fragment_source) };
+	if (!vert || !frag)
+	{
+		if (vert) glDeleteShader(vert);
+		if (frag) glDeleteShader(frag);
+		return 0;
+	}
+
+	const GLuint program{ glCreateProgram() };
+	glAttachShader(program, vert);
+	glAttachShader(program, frag);
+	glLinkProgram(program);
+	glDeleteShader(vert);
+	glDeleteShader(frag);
+	
+	GLint success{ 0 };
+	glGetProgramiv(program, GL_LINK_STATUS, &success);
+	if (!success)
+	{
+		char info_log[512];
+		glGetProgramInfoLog(program, 512, nullptr, info_log);
+		context_->logger->LogError("[HW Rasterizer] Shader linking failed:\n{}", info_log);
+		glDeleteProgram(program);
+		return 0;
+	}
+
+	return program;
+}
+
+std::string gfx::HardwareRasterizer::LoadShaderFile(const std::string& path)
+{
+	std::ifstream file(path);
+	if (!file.is_open()) return {};
+	std::stringstream ss;
+	ss << file.rdbuf();
+	return ss.str();
 }

@@ -13,6 +13,9 @@
 //--- Framework Includes ---
 #include <renderer.h>
 #include <glad/gl.h>
+#include <string>
+#include <fstream>
+#include <sstream>
 
 namespace gfx
 {
@@ -37,6 +40,11 @@ namespace gfx
 		void CreateGLContext();
 		void DestroyGLContext();
 		void SwapBuffers();
+
+		GLuint shader_program_{ 0 };
+		GLuint CompileShader(GLenum type, const std::string& source);
+		GLuint CreateShaderProgram(const std::string& vertex_source, const std::string& fragment_source);
+		static std::string LoadShaderFile(const std::string& path);
 	};
 }
 #endif //HARDWARE_RASTERIZER_HEADER
