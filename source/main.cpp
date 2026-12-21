@@ -4,9 +4,9 @@
 //  Copyright (c) 2026 Matthieu Delaere. All rights reserved.
 //==============================================================
 //--- Renderer Selection ---
-#define SOFTWARE_PATH_TRACER
+//#define SOFTWARE_PATH_TRACER
 //#define SOFTWARE_RASTERIZER
-//#define HARDWARE_RASTERIZER
+#define HARDWARE_RASTERIZER
 
 //--- Defines ---
 #if defined(HARDWARE_RASTERIZER)
@@ -207,7 +207,15 @@ int main(int, char**)
 		return 1;
 	}
 	std::unique_ptr<SDL_Window, void(*)(SDL_Window*)> window = { nullptr, SDL_DestroyWindow };
-	window.reset(SDL_CreateWindow(window_title, width, height, 0));
+
+#if defined(HARDWARE_RASTERIZER) && USE_MANUAL_GL_CONTEXT == 0
+	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+	constexpr SDL_WindowFlags window_flags = SDL_WINDOW_OPENGL;
+#else
+	constexpr SDL_WindowFlags window_flags = 0;
+#endif
+	window.reset(SDL_CreateWindow(window_title, width, height, window_flags));
+
 	if (!window)
 	{
 		context.logger->LogCritical("SDL_CreateWindow failed: {}", SDL_GetError());
@@ -217,6 +225,7 @@ int main(int, char**)
 
 	// Set options - disable resizing for now.
 	SDL_SetWindowResizable(window.get(), false);
+	context.surface_info.sdl_window = window.get();
 
 	// Get the surface information. This will be either a handle or pixel buffer.
 	SDL_Surface* surface = nullptr;

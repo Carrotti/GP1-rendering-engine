@@ -33,6 +33,7 @@ namespace gfx
 		void* display_os_handle{ nullptr };
 		uint32_t width{ 0 };
 		uint32_t height{ 0 };
+		SDL_Window* sdl_window{ nullptr };
 	};
 
 	//--- Context ---
