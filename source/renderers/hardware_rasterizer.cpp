@@ -90,6 +90,15 @@ HardwareRasterizer::HardwareRasterizer(Context* const context)
 			"GL errors will be silent");
 	}
 #endif
+	if (glClipControl)
+		glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
+	else
+		context_->logger->LogWarning("[HW Rasterizer] glClipControl "
+			"unavailable (needs GL 4.5), depth range stays [-1,1].");
+
+	glEnable(GL_DEPTH_TEST);
+	glClearDepth(0.0f);
+	glDepthFunc(GL_GREATER);
 
 	const std::string vert_source{ LoadShaderFile("resources/shaders/scene.vert") };
 	const std::string frag_source{ LoadShaderFile("resources/shaders/scene.frag") };
@@ -125,7 +134,7 @@ void HardwareRasterizer::Render()
 	glViewport(0, 0, static_cast<GLsizei>(surface_info.width), static_cast<GLsizei>(surface_info.height));
 
 	glClearColor(0.19f, 0.21f, 0.26f, 1.0f);
-	glClear(GL_COLOR_BUFFER_BIT);
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 	if (!shader_program_)
 	{
@@ -141,6 +150,15 @@ void HardwareRasterizer::Render()
 	if (cached_scene_ != active_scene)
 		UploadSceneToGpu(active_scene);
 	glUseProgram(shader_program_);
+
+	const float aspect_ratio{ static_cast<float>(surface_info.width) / static_cast<float>(surface_info.height) };
+	const float tan_half_fov{ std::tan(active_scene->camera.GetFovAngle() * std::numbers::pi_v<float> / 360.f) };
+	const Matrix& view_matrix{ active_scene->camera.GetView() };
+	const Matrix& proj_matrix{ active_scene->camera.GetProjection(tan_half_fov, aspect_ratio) };
+	Matrix view_proj{ view_matrix * proj_matrix };
+	const GLint vp_loc{ glGetUniformLocation(shader_program_, "u_ViewProjection") };
+	glUniformMatrix4fv(vp_loc, 1, GL_FALSE, &view_proj[0][0]);
+
 	for (const SceneObject& object : active_scene->objects)
 		DrawObject(object, active_scene);
 	glUseProgram(0);
@@ -309,6 +327,13 @@ void gfx::HardwareRasterizer::DrawObject(const SceneObject& object, [[maybe_unus
 	if (it == mesh_cache_.end()) return;
 	
 	const GpuMesh& gpu_mesh{ it->second };
+
+	Matrix world_matrix{ object.instance_transformation.has_value() ? object.instance_transformation.value() : Matrix::CreateIdentity() };
+
+	const GLint world_loc{ glGetUniformLocation(shader_program_, "u_World") };
+	glUniformMatrix4fv(world_loc, 1, GL_FALSE, &world_matrix[0][0]);
+
+	glUniform4f(glGetUniformLocation(shader_program_, "u_AlbedoFactor"), 1.f, 1.f, 1.f, 1.f);
 
 	glBindVertexArray(gpu_mesh.vao);
 	glDrawElements(GL_TRIANGLES, gpu_mesh.index_count, GL_UNSIGNED_INT, nullptr);
