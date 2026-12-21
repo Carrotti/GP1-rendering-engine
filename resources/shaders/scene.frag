@@ -1,8 +1,10 @@
 #version 450 core
 
-out vec4 frag_color;
+layout(location = 0) in vec3 v_Color;
+
+out vec4 FragColor;
 
 void main()
 {
-	frag_color = vec4(1.0, 1.0, 1.0, 1.0);
+	FragColor = vec4(v_Color, 1.0);
 }
