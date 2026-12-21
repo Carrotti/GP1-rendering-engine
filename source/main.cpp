@@ -214,6 +214,10 @@ int main(int, char**)
 #else
 	constexpr SDL_WindowFlags window_flags = 0;
 #endif
+#if defined(GFX_DEBUG)
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG);
+#endif
+
 	window.reset(SDL_CreateWindow(window_title, width, height, window_flags));
 
 	if (!window)
