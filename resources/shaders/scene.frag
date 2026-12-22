@@ -120,6 +120,12 @@ void main()
 
 	vec3 normal = normalize(v_WorldNormal);
 
+	float occlusion = 1.0;
+	if (HasTexture(TEX_OCCLUSION))
+	{
+		occlusion = texture(u_Textures[TEX_OCCLUSION], v_TexCoord).r;
+	}
+
 	float metallic = u_MetallicFactor;
 	float roughness = u_RoughnessFactor;
 	if (HasTexture(TEX_METALLIC_ROUGHNESS))
@@ -154,6 +160,7 @@ void main()
 
 		lo += (diffuse + specular) * radiance * n_dot_l;
 	}
+	lo *= occlusion;
 	vec3 color = ApplyToneMapping(lo);
 	FragColor = vec4(color, 1.0);
 }
