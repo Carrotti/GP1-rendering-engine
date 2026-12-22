@@ -12,6 +12,8 @@ uniform mat4 u_ViewProjection;
 
 layout(location = 0) out vec3 v_Color;
 layout(location = 1) out vec2 v_TexCoord;
+layout(location = 2) out vec3 v_WorldPosition;
+layout(location = 3) out vec3 v_WorldNormal;
 
 void main()
 {
@@ -19,4 +21,6 @@ void main()
 	gl_Position = u_ViewProjection * world_pos;
 	v_Color = a_Color;
 	v_TexCoord = a_TexCoord;
+	v_WorldPosition = world_pos.xyz;
+	v_WorldNormal = normalize(mat3(u_World) * a_Normal);
 }

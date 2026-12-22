@@ -153,6 +153,9 @@ void HardwareRasterizer::Render()
 
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+	//temp
+	glDisable(GL_FRAMEBUFFER_SRGB);
+
 	if (!shader_program_)
 	{
 		SwapBuffers();
@@ -202,6 +205,10 @@ void HardwareRasterizer::Render()
 	for (const SceneObject& object : active_scene->objects)
 		DrawObject(object, active_scene);
 	glUseProgram(0);
+
+	//temp
+	glEnable(GL_FRAMEBUFFER_SRGB);
+
 	SwapBuffers();
 }
 
