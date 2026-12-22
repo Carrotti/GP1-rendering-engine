@@ -17,6 +17,18 @@ uniform uint u_TextureFlags;
 
 layout(binding = 0) uniform sampler2D u_Textures[TEX_COUNT];
 
+struct Light
+{
+	vec3 direction;
+	vec3 color;
+	float intensity;
+};
+const int MAX_LIGHTS = 8;
+uniform int u_LightCount;
+uniform Light u_Lights[MAX_LIGHTS];
+
+const float PI = 3.14159265359;
+
 bool HasTexture(uint slot) { return (u_TextureFlags & (1u << slot)) != 0u; }
 
 out vec4 FragColor;
@@ -30,5 +42,14 @@ void main()
 	albedo.rgb *= v_Color;
 
 	vec3 normal = normalize(v_WorldNormal);
-	FragColor = vec4(normal * 0.5 + 0.5, 1.0);
+	vec3 lo = vec3(0.0);
+	for (int i = 0; i < u_LightCount; ++i)
+	{
+		vec3 light_dir = -normalize(u_Lights[i].direction);
+		float n_dot_l = max(dot(normal, light_dir), 0.0);
+		vec3 radiance = u_Lights[i].color * u_Lights[i].intensity;
+
+		lo += radiance * albedo.rgb * n_dot_l / PI;
+	}
+	FragColor = vec4(lo, 1.0);
 }

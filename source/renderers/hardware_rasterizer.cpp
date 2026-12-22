@@ -153,9 +153,6 @@ void HardwareRasterizer::Render()
 
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-	//temp
-	glDisable(GL_FRAMEBUFFER_SRGB);
-
 	if (!shader_program_)
 	{
 		SwapBuffers();
@@ -190,8 +187,6 @@ void HardwareRasterizer::Render()
 	}
 	glBindTexture(GL_TEXTURE_2D, 0);
 
-
-
 	glUseProgram(shader_program_);
 
 	const float aspect_ratio{ static_cast<float>(surface_info.width) / static_cast<float>(surface_info.height) };
@@ -202,12 +197,27 @@ void HardwareRasterizer::Render()
 	const GLint vp_loc{ glGetUniformLocation(shader_program_, "u_ViewProjection") };
 	glUniformMatrix4fv(vp_loc, 1, GL_FALSE, &view_proj[0][0]);
 
+	int light_count{ 0 };
+	for (const Light* light : active_scene->lights_factory.GetAllOfType<Light>())
+	{
+		if (light_count >= 8) break;
+		if (light->type != LightType::kDirectional) continue;
+
+		const std::string prefix{ "u_Lights[" + std::to_string(light_count) + "]." };
+		glUniform3f(glGetUniformLocation(shader_program_, (prefix + "direction").c_str()),
+			light->direction.x, light->direction.y, light->direction.z);
+		glUniform3f(glGetUniformLocation(shader_program_, (prefix + "color").c_str()),
+			light->color.r, light->color.g, light->color.b);
+		glUniform1f(glGetUniformLocation(shader_program_, (prefix + "intensity").c_str()),
+			light->intensity);
+		++light_count;
+	}
+	glUniform1i(glGetUniformLocation(shader_program_, "u_LightCount"), light_count);
+
+
 	for (const SceneObject& object : active_scene->objects)
 		DrawObject(object, active_scene);
 	glUseProgram(0);
-
-	//temp
-	glEnable(GL_FRAMEBUFFER_SRGB);
 
 	SwapBuffers();
 }
