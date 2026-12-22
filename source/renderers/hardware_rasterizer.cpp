@@ -214,6 +214,9 @@ void HardwareRasterizer::Render()
 	}
 	glUniform1i(glGetUniformLocation(shader_program_, "u_LightCount"), light_count);
 
+	const Vector4& cam_pos{ active_scene->camera.GetPosition() };
+	glUniform3f(glGetUniformLocation(shader_program_, "u_CameraPosition"),
+		cam_pos.x, cam_pos.y, cam_pos.z);
 
 	for (const SceneObject& object : active_scene->objects)
 		DrawObject(object, active_scene);
@@ -530,6 +533,9 @@ void gfx::HardwareRasterizer::SetMaterialUniforms(const Material* material)
 	glUniform4f(glGetUniformLocation(shader_program_, "u_AlbedoFactor"),
 		data.albedo_factor.r, data.albedo_factor.g, 
 		data.albedo_factor.b, data.albedo_factor.a);
+	glUniform1f(glGetUniformLocation(shader_program_, "u_MetallicFactor"), data.metallic_factor);
+	glUniform1f(glGetUniformLocation(shader_program_, "u_RoughnessFactor"), data.roughness_factor);
+	glUniform1f(glGetUniformLocation(shader_program_, "u_IOR"), data.ior);
 
 	uint32_t texture_flags{ 0 };
 	constexpr int slot_count{ static_cast<int>(TextureSlot::kCount) };
