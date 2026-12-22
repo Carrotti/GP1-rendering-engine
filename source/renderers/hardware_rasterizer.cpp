@@ -401,27 +401,14 @@ void gfx::HardwareRasterizer::DrawObject(const SceneObject& object, [[maybe_unus
 {
 	auto it{ mesh_cache_.find(object.primitive_index) };
 	if (it == mesh_cache_.end()) return;
-
 	const GpuMesh& gpu_mesh{ it->second };
 
 	Matrix world_matrix{ object.instance_transformation.has_value() ? object.instance_transformation.value() : Matrix::CreateIdentity() };
-
 	const GLint world_loc{ glGetUniformLocation(shader_program_, "u_World") };
 	glUniformMatrix4fv(world_loc, 1, GL_FALSE, &world_matrix[0][0]);
 
-	glUniform4f(glGetUniformLocation(shader_program_, "u_AlbedoFactor"), 1.f, 1.f, 1.f, 1.f);
-
-	const auto* unlit{ dynamic_cast<const UnlitMaterial*>(scene->materials_factory.Get(object.material_index)) };
-	uint32_t texture_flags{ 0 };
-	if (unlit &&
-		unlit->GetParams().color_texture.has_value() &&
-		texture_cache_.contains(unlit->GetParams().color_texture.value()))
-	{
-		glActiveTexture(GL_TEXTURE0);
-		glBindTexture(GL_TEXTURE_2D, texture_cache_[unlit->GetParams().color_texture.value()].id);
-		texture_flags |= 1u;
-	}
-	glUniform1ui(glGetUniformLocation(shader_program_, "u_TextureFlags"), texture_flags);
+	const Material* material{ scene->materials_factory.Get(object.material_index) };
+	SetMaterialUniforms(material);
 
 	glBindVertexArray(gpu_mesh.vao);
 
@@ -438,8 +425,8 @@ void gfx::HardwareRasterizer::DrawObject(const SceneObject& object, [[maybe_unus
 	}
 	const GLenum mode{ static_cast<uint32_t>((mesh && mesh->primitive_topology == PrimitiveTopology::kTriangleStrip) ?
 		GL_TRIANGLE_STRIP : GL_TRIANGLES) };
-	glDrawElements(mode, gpu_mesh.index_count, GL_UNSIGNED_INT, nullptr);
 
+	glDrawElements(mode, gpu_mesh.index_count, GL_UNSIGNED_INT, nullptr);
 	glBindVertexArray(0);
 }
 
@@ -515,4 +502,29 @@ GpuTexture gfx::HardwareRasterizer::UploadTexture(const Texture* texture)
 
 	glBindTexture(GL_TEXTURE_2D, 0);
 	return gpu;
+}
+
+void gfx::HardwareRasterizer::SetMaterialUniforms(const Material* material)
+{
+	if (!material) return;
+
+	const GpuMaterialData data{ ExtractMaterialData(material) };
+
+	glUniform4f(glGetUniformLocation(shader_program_, "u_AlbedoFactor"),
+		data.albedo_factor.r, data.albedo_factor.g, 
+		data.albedo_factor.b, data.albedo_factor.a);
+
+	uint32_t texture_flags{ 0 };
+	constexpr int slot_count{ static_cast<int>(TextureSlot::kCount) };
+	for (int i{}; i < slot_count; ++i)
+	{
+		const int32_t idx{ data.textures[i] };
+		if (idx >= 0 && texture_cache_.contains(static_cast<uint32_t>(idx)))
+		{
+			glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(i));
+			glBindTexture(GL_TEXTURE_2D, texture_cache_[static_cast<uint32_t>(idx)].id);
+			texture_flags |= (1u << i);
+		}
+	}
+	glUniform1ui(glGetUniformLocation(shader_program_, "u_TextureFlags"), texture_flags);
 }

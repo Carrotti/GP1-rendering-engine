@@ -19,6 +19,8 @@
 #include <unordered_map>
 #include <vector>
 #include <algorithm>
+#include <gpu_material_data.h>
+
 
 namespace gfx
 {
@@ -81,6 +83,8 @@ namespace gfx
 		std::unordered_map<uint32_t, GpuTexture> texture_cache_;
 		GpuTexture UploadTexture(const Texture* texture);
 		float max_anisotropy_{ 1.f };
+
+		void SetMaterialUniforms(const Material* material);
 	};
 }
 #endif //HARDWARE_RASTERIZER_HEADER
