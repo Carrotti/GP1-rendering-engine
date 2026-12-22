@@ -85,7 +85,7 @@ HardwareRasterizer::HardwareRasterizer(Context* const context)
 	}
 	else
 	{
-		context_->logger->LogWarning("[HW Rasterizer] GL debug output " 
+		context_->logger->LogWarning("[HW Rasterizer] GL debug output "
 			"unavailable (needs OpenGL 4.3 or KHR_debug),"
 			"GL errors will be silent");
 	}
@@ -101,6 +101,17 @@ HardwareRasterizer::HardwareRasterizer(Context* const context)
 	glEnable(GL_DEPTH_TEST);
 	glClearDepth(0.0f);
 	glDepthFunc(GL_GREATER);
+
+	if (GLAD_GL_VERSION_4_6 || GLAD_GL_EXT_texture_filter_anisotropic)
+	{
+		glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &max_anisotropy_);
+	}
+	else
+	{
+		context_->logger->LogWarning("[HW Rasterizer] Anisotropic filtering "
+			"unavailable (needs GL 4.6 or EXT_texture_filter_anisotropic), "
+			" falling back to linear.");
+	}
 
 	const std::string vert_source{ LoadShaderFile("resources/shaders/scene.vert") };
 	const std::string frag_source{ LoadShaderFile("resources/shaders/scene.frag") };
@@ -120,7 +131,7 @@ HardwareRasterizer::~HardwareRasterizer()
 	ReleaseGpuResources();
 	if (shader_program_)
 		glDeleteProgram(shader_program_);
-	
+
 	gladLoaderUnloadGL();
 	DestroyGLContext();
 }
@@ -153,6 +164,29 @@ void HardwareRasterizer::Render()
 	}
 	if (cached_scene_ != active_scene)
 		UploadSceneToGpu(active_scene);
+
+
+	GLenum min_filter{ GL_NEAREST };
+	GLenum mag_filter{ GL_NEAREST };
+	const FilterMode fm{ context_->debug_params.filter_mode };
+	if (fm == FilterMode::kLinear || fm == FilterMode::kAnisotropic)
+	{
+		min_filter = GL_LINEAR_MIPMAP_LINEAR;
+		mag_filter = GL_LINEAR;
+	}
+	const float anisotropy{ (fm == FilterMode::kAnisotropic) ? std::min(16.f, max_anisotropy_) : 1.f };
+	for (auto& [id, gpu_tex] : texture_cache_)
+	{
+		glBindTexture(GL_TEXTURE_2D, gpu_tex.id);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min_filter);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mag_filter);
+		if (anisotropy > 1.f)
+			glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
+	}
+	glBindTexture(GL_TEXTURE_2D, 0);
+
+
+
 	glUseProgram(shader_program_);
 
 	const float aspect_ratio{ static_cast<float>(surface_info.width) / static_cast<float>(surface_info.height) };
@@ -245,7 +279,7 @@ GLuint gfx::HardwareRasterizer::CreateShaderProgram(const std::string& vertex_so
 	glLinkProgram(program);
 	glDeleteShader(vert);
 	glDeleteShader(frag);
-	
+
 	GLint success{ 0 };
 	glGetProgramiv(program, GL_LINK_STATUS, &success);
 	if (!success)
@@ -296,7 +330,7 @@ GpuMesh gfx::HardwareRasterizer::UploadMesh(const TriangleMesh* mesh)
 			gv.tex_coord[0] = v.texture_coordinates->x;
 			gv.tex_coord[1] = v.texture_coordinates->y;
 		}
-		
+
 		gpu_vertices.push_back(gv);
 	}
 
@@ -307,7 +341,7 @@ GpuMesh gfx::HardwareRasterizer::UploadMesh(const TriangleMesh* mesh)
 	glBindVertexArray(gpu.vao);
 
 	glBindBuffer(GL_ARRAY_BUFFER, gpu.vbo);
-	glBufferData(GL_ARRAY_BUFFER, 
+	glBufferData(GL_ARRAY_BUFFER,
 		static_cast<GLsizeiptr>(gpu_vertices.size() * sizeof(GpuVertex)),
 		gpu_vertices.data(), GL_STATIC_DRAW);
 
@@ -320,7 +354,7 @@ GpuMesh gfx::HardwareRasterizer::UploadMesh(const TriangleMesh* mesh)
 	constexpr GLsizei stride{ sizeof(GpuVertex) };
 
 	glEnableVertexAttribArray(0);
-	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, 
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride,
 		reinterpret_cast<void*>(offsetof(GpuVertex, position)));
 	glEnableVertexAttribArray(1);
 	glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride,
@@ -338,7 +372,7 @@ void gfx::HardwareRasterizer::DrawObject(const SceneObject& object, [[maybe_unus
 {
 	auto it{ mesh_cache_.find(object.primitive_index) };
 	if (it == mesh_cache_.end()) return;
-	
+
 	const GpuMesh& gpu_mesh{ it->second };
 
 	Matrix world_matrix{ object.instance_transformation.has_value() ? object.instance_transformation.value() : Matrix::CreateIdentity() };
