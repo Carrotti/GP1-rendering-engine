@@ -21,6 +21,8 @@ uniform float u_RoughnessFactor;
 uniform float u_IOR;
 uniform int u_ToneMapOperator;
 uniform int u_VisualizationMode;
+uniform int u_AlphaMode;
+uniform float u_AlphaCutoff;
 
 uniform vec3 u_CameraPosition;
 
@@ -131,8 +133,10 @@ void main()
 	vec4 albedo = u_AlbedoFactor;
 	if (HasTexture(TEX_ALBEDO))
 		albedo *= texture(u_Textures[TEX_ALBEDO], v_TexCoord);
-
 	albedo.rgb *= v_Color;
+
+	if (u_AlphaMode == 1 && albedo.a < u_AlphaCutoff)
+		discard;
 
 	vec3 normal = normalize(v_WorldNormal);
 	if (HasTexture(TEX_NORMAL))
@@ -193,5 +197,6 @@ void main()
 	{ FragColor = vec4(0.0, roughness, metallic, 1.0); return; } 
 
 	vec3 color = ApplyToneMapping(lo);
-	FragColor = vec4(color, 1.0);
+	float alpha = (u_AlphaMode == 2) ? albedo.a : 1.0;
+	FragColor = vec4(color, alpha);
 }

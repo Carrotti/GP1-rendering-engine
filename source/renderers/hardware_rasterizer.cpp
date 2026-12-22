@@ -230,7 +230,25 @@ void HardwareRasterizer::Render()
 		glDisable(GL_FRAMEBUFFER_SRGB);
 
 	for (const SceneObject& object : active_scene->objects)
+	{
+		const Material* material{ active_scene->materials_factory.Get(object.material_index) };
+		if (material && material->GetAlphaMode() == AlphaMode::kBlend)
+			continue;
 		DrawObject(object, active_scene);
+	}
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+	glDepthMask(GL_FALSE);
+	for (const SceneObject& object : active_scene->objects)
+	{
+		const Material* material{ active_scene->materials_factory.Get(object.material_index) };
+		if (!material || material->GetAlphaMode() != AlphaMode::kBlend)
+			continue;
+		DrawObject(object, active_scene);
+	}
+	glDepthMask(GL_TRUE);
+	glDisable(GL_BLEND);
 	glUseProgram(0);
 
 	if (is_data_view)
@@ -550,6 +568,9 @@ void gfx::HardwareRasterizer::SetMaterialUniforms(const Material* material)
 	glUniform1f(glGetUniformLocation(shader_program_, "u_MetallicFactor"), data.metallic_factor);
 	glUniform1f(glGetUniformLocation(shader_program_, "u_RoughnessFactor"), data.roughness_factor);
 	glUniform1f(glGetUniformLocation(shader_program_, "u_IOR"), data.ior);
+
+	glUniform1i(glGetUniformLocation(shader_program_, "u_AlphaMode"), static_cast<int>(data.alpha_params.mode));
+	glUniform1f(glGetUniformLocation(shader_program_, "u_AlphaCutoff"), data.alpha_params.cutoff);
 
 	uint32_t texture_flags{ 0 };
 	constexpr int slot_count{ static_cast<int>(TextureSlot::kCount) };
