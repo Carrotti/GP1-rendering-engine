@@ -90,6 +90,8 @@ HardwareRasterizer::HardwareRasterizer(Context* const context)
 			"GL errors will be silent");
 	}
 #endif
+	glEnable(GL_FRAMEBUFFER_SRGB);
+
 	if (glClipControl)
 		glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
 	else
@@ -133,7 +135,9 @@ void HardwareRasterizer::Render()
 	const SurfaceInfo& surface_info = context_->surface_info;
 	glViewport(0, 0, static_cast<GLsizei>(surface_info.width), static_cast<GLsizei>(surface_info.height));
 
-	glClearColor(0.19f, 0.21f, 0.26f, 1.0f);
+	const ColorRgba clear_color{ ColorRgba(0.19f, 0.21f, 0.26f).ToLinear() };
+	glClearColor(clear_color.r, clear_color.g, clear_color.b, 1.f);
+
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 	if (!shader_program_)

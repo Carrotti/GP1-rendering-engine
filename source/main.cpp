@@ -217,7 +217,7 @@ int main(int, char**)
 #if defined(GFX_DEBUG)
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG);
 #endif
-
+	SDL_GL_SetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, 1);
 	window.reset(SDL_CreateWindow(window_title, width, height, window_flags));
 
 	if (!window)
