@@ -221,9 +221,20 @@ void HardwareRasterizer::Render()
 	glUniform1i(glGetUniformLocation(shader_program_, "u_ToneMapOperator"), 
 		static_cast<int>(context_->debug_params.tone_map_operator));
 
+	const VisualizationMode vis_mode{ context_->debug_params.visualization_mode };
+	glUniform1i(glGetUniformLocation(shader_program_, "u_VisualizationMode"), 
+		static_cast<int>(vis_mode));
+
+	const bool is_data_view{ vis_mode !=  VisualizationMode::kNone && vis_mode != VisualizationMode::kAlbedo };
+	if (is_data_view)
+		glDisable(GL_FRAMEBUFFER_SRGB);
+
 	for (const SceneObject& object : active_scene->objects)
 		DrawObject(object, active_scene);
 	glUseProgram(0);
+
+	if (is_data_view)
+		glEnable(GL_FRAMEBUFFER_SRGB);
 
 	SwapBuffers();
 }

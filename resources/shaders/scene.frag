@@ -18,6 +18,7 @@ uniform float u_MetallicFactor;
 uniform float u_RoughnessFactor;
 uniform float u_IOR;
 uniform int u_ToneMapOperator;
+uniform int u_VisualizationMode;
 
 uniform vec3 u_CameraPosition;
 
@@ -161,6 +162,17 @@ void main()
 		lo += (diffuse + specular) * radiance * n_dot_l;
 	}
 	lo *= occlusion;
+	if (u_VisualizationMode == 1)
+	{ FragColor = vec4(normal * 0.5 + 0.5, 1.0); return; }
+	if (u_VisualizationMode == 2)
+	{ FragColor = vec4(albedo.rgb, 1.0); return; } 
+	if (u_VisualizationMode == 3)
+	{ FragColor = vec4(vec3(gl_FragCoord.z), 1.0); return; }
+	if (u_VisualizationMode == 4)
+	{ FragColor = vec4(v_TexCoord, 0.0, 1.0); return; }
+	if (u_VisualizationMode == 5)
+	{ FragColor = vec4(0.0, roughness, metallic, 1.0); return; } 
+
 	vec3 color = ApplyToneMapping(lo);
 	FragColor = vec4(color, 1.0);
 }
