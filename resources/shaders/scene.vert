@@ -14,6 +14,8 @@ layout(location = 0) out vec3 v_Color;
 layout(location = 1) out vec2 v_TexCoord;
 layout(location = 2) out vec3 v_WorldPosition;
 layout(location = 3) out vec3 v_WorldNormal;
+layout(location = 4) out vec3 v_WorldTangent;
+layout(location = 5) out vec3 v_WorldBitangent;
 
 void main()
 {
@@ -23,4 +25,6 @@ void main()
 	v_TexCoord = a_TexCoord;
 	v_WorldPosition = world_pos.xyz;
 	v_WorldNormal = normalize(mat3(u_World) * a_Normal);
+	v_WorldTangent = normalize(mat3(u_World) * a_Tangent);
+	v_WorldBitangent = normalize(mat3(u_World) * a_Bitangent);
 }

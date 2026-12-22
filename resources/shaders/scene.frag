@@ -4,6 +4,8 @@ layout(location = 0) in vec3 v_Color;
 layout(location = 1) in vec2 v_TexCoord;
 layout(location = 2) in vec3 v_WorldPosition;
 layout(location = 3) in vec3 v_WorldNormal;
+layout(location = 4) in vec3 v_WorldTangent;
+layout(location = 5) in vec3 v_WorldBitangent;
 
 const uint TEX_ALBEDO = 0u;
 const uint TEX_METALLIC_ROUGHNESS = 1u;
@@ -111,6 +113,19 @@ vec3 ApplyToneMapping(vec3 color)
 	return color;
 }
 
+vec3 ApplyNormalMapping(vec3 world_normal, vec3 world_tangent, vec3 world_bitangent)
+{
+	vec3 tangent_normal = texture(u_Textures[TEX_NORMAL], v_TexCoord).rgb;
+	tangent_normal = tangent_normal * 2.0 - 1.0;
+
+	tangent_normal.z = sqrt(max(0.0,
+		1.0 - tangent_normal.x * tangent_normal.x 
+			- tangent_normal.y * tangent_normal.y));
+
+	mat3 TBN = mat3(normalize(world_tangent), normalize(world_bitangent), normalize(world_normal));
+	return normalize(TBN * tangent_normal);
+}
+
 void main()
 {
 	vec4 albedo = u_AlbedoFactor;
@@ -120,6 +135,10 @@ void main()
 	albedo.rgb *= v_Color;
 
 	vec3 normal = normalize(v_WorldNormal);
+	if (HasTexture(TEX_NORMAL))
+	{
+		normal = ApplyNormalMapping(v_WorldNormal, v_WorldTangent, v_WorldBitangent);
+	}
 
 	float occlusion = 1.0;
 	if (HasTexture(TEX_OCCLUSION))
