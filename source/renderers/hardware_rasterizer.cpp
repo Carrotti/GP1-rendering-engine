@@ -182,7 +182,7 @@ void HardwareRasterizer::Render()
 		glBindTexture(GL_TEXTURE_2D, gpu_tex.id);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min_filter);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mag_filter);
-		if (anisotropy > 1.f)
+		if (max_anisotropy_ > 1.f)
 			glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
 	}
 	glBindTexture(GL_TEXTURE_2D, 0);
