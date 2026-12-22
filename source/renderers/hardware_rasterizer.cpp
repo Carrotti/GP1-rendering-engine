@@ -286,6 +286,12 @@ GpuMesh gfx::HardwareRasterizer::UploadMesh(const TriangleMesh* mesh)
 		}
 		else
 			gv.color[0] = gv.color[1] = gv.color[2] = 1.0f;
+
+		if (v.texture_coordinates.has_value())
+		{
+			gv.tex_coord[0] = v.texture_coordinates->x;
+			gv.tex_coord[1] = v.texture_coordinates->y;
+		}
 		
 		gpu_vertices.push_back(gv);
 	}
@@ -315,6 +321,9 @@ GpuMesh gfx::HardwareRasterizer::UploadMesh(const TriangleMesh* mesh)
 	glEnableVertexAttribArray(1);
 	glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride,
 		reinterpret_cast<void*>(offsetof(GpuVertex, color)));
+	glEnableVertexAttribArray(2);
+	glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride,
+		reinterpret_cast<void*>(offsetof(GpuVertex, tex_coord)));
 
 	glBindVertexArray(0);
 
@@ -335,8 +344,25 @@ void gfx::HardwareRasterizer::DrawObject(const SceneObject& object, [[maybe_unus
 
 	glUniform4f(glGetUniformLocation(shader_program_, "u_AlbedoFactor"), 1.f, 1.f, 1.f, 1.f);
 
+	const auto* unlit{ dynamic_cast<const UnlitMaterial*>(scene->materials_factory.Get(object.material_index)) };
+	uint32_t texture_flags{ 0 };
+	if (unlit &&
+		unlit->GetParams().color_texture.has_value() &&
+		texture_cache_.contains(unlit->GetParams().color_texture.value()))
+	{
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, texture_cache_[unlit->GetParams().color_texture.value()].id);
+		texture_flags |= 1u;
+	}
+	glUniform1ui(glGetUniformLocation(shader_program_, "u_TextureFlags"), texture_flags);
+
 	glBindVertexArray(gpu_mesh.vao);
-	glDrawElements(GL_TRIANGLES, gpu_mesh.index_count, GL_UNSIGNED_INT, nullptr);
+
+	const TriangleMesh* mesh{ scene->primitives_factory.GetAs<TriangleMesh>(object.primitive_index) };
+	const GLenum mode{ static_cast<uint32_t>((mesh && mesh->primitive_topology == PrimitiveTopology::kTriangleStrip) ?
+		GL_TRIANGLE_STRIP : GL_TRIANGLES) };
+	glDrawElements(mode, gpu_mesh.index_count, GL_UNSIGNED_INT, nullptr);
+
 	glBindVertexArray(0);
 }
 
@@ -356,7 +382,15 @@ void gfx::HardwareRasterizer::UploadSceneToGpu(const Scene* scene)
 		mesh_cache_[object.primitive_index] = UploadMesh(mesh);
 	}
 
-	context_->logger->LogInfo("[HW Rasterizer] Uploaded {} meshes to GPU.", mesh_cache_.size());
+	const auto all_textures{ scene->textures_factory.GetAllOfType<Texture>() };
+	for (uint32_t i{}; i < all_textures.size(); ++i)
+	{
+		if (!texture_cache_.contains(i) && all_textures[i])
+			texture_cache_[i] = UploadTexture(all_textures[i]);
+	}
+
+	context_->logger->LogInfo("[HW Rasterizer] Uploaded {} meshes, {} textures to GPU",
+		mesh_cache_.size(), texture_cache_.size());
 }
 
 void gfx::HardwareRasterizer::ReleaseGpuResources()
@@ -368,5 +402,40 @@ void gfx::HardwareRasterizer::ReleaseGpuResources()
 		if (gpu_mesh.ibo) glDeleteBuffers(1, &gpu_mesh.ibo);
 	}
 	mesh_cache_.clear();
+	for (auto& [idx, gpu_texture] : texture_cache_)
+	{
+		if (gpu_texture.id) glDeleteTextures(1, &gpu_texture.id);
+	}
+	texture_cache_.clear();
 	cached_scene_ = nullptr;
+}
+
+GpuTexture gfx::HardwareRasterizer::UploadTexture(const Texture* texture)
+{
+	GpuTexture gpu{};
+	if (!texture) return gpu;
+	glGenTextures(1, &gpu.id);
+	glBindTexture(GL_TEXTURE_2D, gpu.id);
+
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+	const int w{ texture->GetWidth() };
+	const int h{ texture->GetHeight() };
+	const int channels{ texture->GetChannels() };
+
+	GLenum format{ GL_RGBA };
+	if (channels == 1) format = GL_RED;
+	else if (channels == 2) format = GL_RG;
+	else if (channels == 3) format = GL_RGB;
+
+	const GLint internal_format{ texture->IsSrgb() ? GL_SRGB8_ALPHA8 : GL_RGBA16F };
+	glTexImage2D(GL_TEXTURE_2D, 0, internal_format, w, h, 0, format, GL_FLOAT, texture->GetData());
+	glGenerateMipmap(GL_TEXTURE_2D);
+
+	glBindTexture(GL_TEXTURE_2D, 0);
+	return gpu;
 }

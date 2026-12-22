@@ -33,6 +33,12 @@ namespace gfx
 	{
 		float position[3];
 		float color[3];
+		float tex_coord[2];
+	};
+
+	struct GpuTexture final
+	{
+		GLuint id{ 0 };
 	};
 
 	//--- Hardware Rasterizer ---
@@ -67,6 +73,9 @@ namespace gfx
 		void DrawObject(const SceneObject& object, const Scene* scene);
 		void UploadSceneToGpu(const Scene* scene);
 		void ReleaseGpuResources();
+
+		std::unordered_map<uint32_t, GpuTexture> texture_cache_;
+		GpuTexture UploadTexture(const Texture* texture);
 	};
 }
 #endif //HARDWARE_RASTERIZER_HEADER
