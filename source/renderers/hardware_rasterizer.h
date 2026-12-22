@@ -35,6 +35,9 @@ namespace gfx
 		float position[3];
 		float color[3];
 		float tex_coord[2];
+		float normal[3];
+		float tangent[3];
+		float bitangent[3];
 	};
 
 	struct GpuTexture final

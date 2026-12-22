@@ -102,6 +102,8 @@ HardwareRasterizer::HardwareRasterizer(Context* const context)
 	glClearDepth(0.0f);
 	glDepthFunc(GL_GREATER);
 
+	glFrontFace(GL_CW);
+
 	if (GLAD_GL_VERSION_4_6 || GLAD_GL_EXT_texture_filter_anisotropic)
 	{
 		glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &max_anisotropy_);
@@ -330,6 +332,24 @@ GpuMesh gfx::HardwareRasterizer::UploadMesh(const TriangleMesh* mesh)
 			gv.tex_coord[0] = v.texture_coordinates->x;
 			gv.tex_coord[1] = v.texture_coordinates->y;
 		}
+		if (v.normal.has_value())
+		{
+			gv.normal[0] = v.normal->x;
+			gv.normal[1] = v.normal->y;
+			gv.normal[2] = v.normal->z;
+		}
+		if (v.tangent.has_value())
+		{
+			gv.tangent[0] = v.tangent->x;
+			gv.tangent[1] = v.tangent->y;
+			gv.tangent[2] = v.tangent->z;
+		}
+		if (v.bitangent.has_value())
+		{
+			gv.bitangent[0] = v.bitangent->x;
+			gv.bitangent[1] = v.bitangent->y;
+			gv.bitangent[2] = v.bitangent->z;
+		}
 
 		gpu_vertices.push_back(gv);
 	}
@@ -362,6 +382,15 @@ GpuMesh gfx::HardwareRasterizer::UploadMesh(const TriangleMesh* mesh)
 	glEnableVertexAttribArray(2);
 	glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride,
 		reinterpret_cast<void*>(offsetof(GpuVertex, tex_coord)));
+	glEnableVertexAttribArray(3);
+	glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, stride,
+		reinterpret_cast<void*>(offsetof(GpuVertex, normal)));
+	glEnableVertexAttribArray(4);
+	glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, stride,
+		reinterpret_cast<void*>(offsetof(GpuVertex, tangent)));
+	glEnableVertexAttribArray(5);
+	glVertexAttribPointer(5, 3, GL_FLOAT, GL_FALSE, stride,
+		reinterpret_cast<void*>(offsetof(GpuVertex, bitangent)));
 
 	glBindVertexArray(0);
 
@@ -397,6 +426,16 @@ void gfx::HardwareRasterizer::DrawObject(const SceneObject& object, [[maybe_unus
 	glBindVertexArray(gpu_mesh.vao);
 
 	const TriangleMesh* mesh{ scene->primitives_factory.GetAs<TriangleMesh>(object.primitive_index) };
+	if (mesh)
+	{
+		if (mesh->cull_mode == CullMode::kNoCulling)
+			glDisable(GL_CULL_FACE);
+		else
+		{
+			glEnable(GL_CULL_FACE);
+			glCullFace(mesh->cull_mode == CullMode::kFrontFaceCulling ? GL_FRONT : GL_BACK);
+		}
+	}
 	const GLenum mode{ static_cast<uint32_t>((mesh && mesh->primitive_topology == PrimitiveTopology::kTriangleStrip) ?
 		GL_TRIANGLE_STRIP : GL_TRIANGLES) };
 	glDrawElements(mode, gpu_mesh.index_count, GL_UNSIGNED_INT, nullptr);
