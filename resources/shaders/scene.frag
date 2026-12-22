@@ -17,6 +17,7 @@ uniform uint u_TextureFlags;
 uniform float u_MetallicFactor;
 uniform float u_RoughnessFactor;
 uniform float u_IOR;
+uniform int u_ToneMapOperator;
 
 uniform vec3 u_CameraPosition;
 
@@ -66,6 +67,49 @@ float DistributionGGX(vec3 n, vec3 h, float roughness)
 	return a2 / (PI * d * d);
 }
 
+vec3 TonemapReinhard(vec3 color)
+{
+	float lum = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+	if (lum <= 0.0) return vec3(0.0);
+	float mapped = lum / (1.0 + lum);
+	return color * (mapped / lum);
+}
+
+vec3 TonemapACESNarkowicz(vec3 color)
+{
+	const float a = 2.51;
+	const float b = 0.03;
+	const float c = 2.43;
+	const float d = 0.59;
+	const float e = 0.14;
+	return clamp((color * (a * color + b)) / (color * (c * color + d) + e), 0.0, 1.0);
+}
+
+vec3 TonemapACESHill(vec3 color)
+{
+	vec3 aces = vec3(
+		0.59719 * color.r + 0.35458 * color.g + 0.04823 * color.b,
+		0.07600 * color.r + 0.90834 * color.g + 0.01566 * color.b,
+		0.02840 * color.r + 0.13383 * color.g + 0.83777 * color.b);
+
+	vec3 va = aces * (aces + 0.0245786) - 0.000090537;
+	vec3 vb = aces * (0.983729 * aces + 0.4329510) + 0.238081;
+	vec3 mapped = va / vb;
+
+	return clamp(vec3(
+		1.60475 * mapped.r - 0.53108 * mapped.g - 0.07367 * mapped.b,
+		-0.10208 * mapped.r + 1.10813 * mapped.g - 0.00605 * mapped.b,
+		-0.00327 * mapped.r - 0.07276 * mapped.g + 1.07602 * mapped.b), 0.0, 1.0);
+}
+
+vec3 ApplyToneMapping(vec3 color)
+{
+	if (u_ToneMapOperator == 1) return TonemapReinhard(color);
+	if (u_ToneMapOperator == 2) return TonemapACESNarkowicz(color);
+	if (u_ToneMapOperator == 3) return TonemapACESHill(color);
+	return color;
+}
+
 void main()
 {
 	vec4 albedo = u_AlbedoFactor;
@@ -110,5 +154,6 @@ void main()
 
 		lo += (diffuse + specular) * radiance * n_dot_l;
 	}
-	FragColor = vec4(lo, 1.0);
+	vec3 color = ApplyToneMapping(lo);
+	FragColor = vec4(color, 1.0);
 }
